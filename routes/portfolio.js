@@ -34,7 +34,11 @@ router.get('/portfolio', async (req, res) => {
   try {
     const { tipo, limit } = req.query;
 
-    let sql    = 'SELECT * FROM clientes_web WHERE exibir_portfolio = true';
+    // Rota pública: devolve SÓ os campos de vitrine. Nunca usar SELECT * aqui —
+    // clientes_web guarda WhatsApp, mensalidade, status de pagamento e vencimentos.
+    let sql    = `SELECT id, nome, portfolio_foto, portfolio_link, portfolio_descricao,
+                         portfolio_tipo, exibir_sistemas
+                    FROM clientes_web WHERE exibir_portfolio = true`;
     const vals = [];
 
     if (tipo) {
