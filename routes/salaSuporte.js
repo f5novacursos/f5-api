@@ -11,7 +11,7 @@ router.use(async (req, res, next) => { try { await garantirTabelas(); next(); } 
 
 const texto = (s, n) => String(s == null ? '' : s).trim().slice(0, n);
 const TIPOS = new Set(['duvida', 'sugestao', 'problema', 'outro']);
-const AVISO_EMAIL = process.env.SALA_SUPORTE_EMAIL || 'f5novacursos@gmail.com';
+const AVISO_EMAIL = process.env.SALA_SUPORTE_EMAIL || 'f5solucoesdigitais.com.br@gmail.com';
 
 async function validar(req, res) {
   const b = req.body || {};

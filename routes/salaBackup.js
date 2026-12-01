@@ -8,7 +8,7 @@ const router = express.Router();
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
 const RESEND_URL = process.env.RESEND_URL || 'https://api.resend.com/emails'; // RESEND_URL só existe para testes locais
-const RESEND_FROM = process.env.RESEND_FROM || 'F5 Nova Cursos <nao-responder@f5novacursos.com.br>';
+const RESEND_FROM = process.env.RESEND_FROM || 'F5 Sala <nao-responder@f5novacursos.com.br>';
 const SEGREDO = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
 
 const CODIGO_MINUTOS = 15;
