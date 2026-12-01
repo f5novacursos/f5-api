@@ -44,6 +44,7 @@ app.use('/api/sala/licenca', require('./routes/salaLicenca'));
 app.use('/api/sala/pagar',   require('./routes/salaPagamento'));
 app.use('/api/sala/suporte', require('./routes/salaSuporte'));
 app.use('/api/sala/loja',    require('./routes/salaLoja'));
+app.use('/api/sala/publicar', express.json({ limit: '10kb' }), require('./routes/salaPublicar'));
 app.use('/api/admin/sala',   adminAuth, require('./routes/salaAdmin'));
 app.use('/api/digitacao',   require('./routes/digitacao'));
 app.use('/api/lixeira',     adminAuth, require('./routes/lixeira'));
