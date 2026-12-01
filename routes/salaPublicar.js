@@ -4,6 +4,7 @@
 // Texto assinado: "f5sala-publicar|<acao>|<versao>|<instante em ms>" — vale por 5 minutos e cada assinatura só é aceita uma vez.
 //   POST /instalador  { versao, ts, assin }        → { key, url }  (endereço temporário para enviar o .exe por PUT)
 //   POST /confirmar   { versao, key, ts, assin }   → confere que o arquivo chegou e passa a usá-lo no botão de baixar
+//   POST /link        { versao, url, ts, assin }   → usa o arquivo da versão no GitHub (f5sala-download) no botão de baixar
 const express = require('express');
 const crypto = require('crypto');
 const { gravarConfig } = require('../lib/salaDb');
@@ -53,6 +54,24 @@ router.post('/confirmar', async (req, res) => {
   await gravarConfig('download_r2_key', key);
   console.log(`[sala] instalador ${c.versao} publicado pelo script (${key})`);
   res.json({ ok: true, key });
+});
+
+// POST /link { versao, url, ts, assin } → o botão "Baixar" passa a usar um link (ex.: arquivo da versão no GitHub), sem armazenamento R2.
+// Só aceita link de versão do repositório público f5novacursos/f5sala-download, com o nome do instalador da mesma versão.
+router.post('/link', async (req, res) => {
+  const c = conferir('link', req.body);
+  if (c.erro) return res.status(401).json({ error: c.erro });
+  const url = String((req.body || {}).url || '');
+  const esperado = `https://github.com/f5novacursos/f5sala-download/releases/download/v${c.versao}/F5-Sala-Setup-${c.versao}.exe`;
+  if (url !== esperado) return res.status(400).json({ error: 'link diferente do esperado: ' + esperado });
+  try {
+    const r = await fetch(url, { method: 'GET', headers: { Range: 'bytes=0-1' }, redirect: 'follow' });
+    if (r.status !== 200 && r.status !== 206) return res.status(409).json({ error: 'o arquivo ainda não está no GitHub (' + r.status + ')' });
+  } catch (e) { return res.status(502).json({ error: 'não consegui conferir o link: ' + e.message }); }
+  await gravarConfig('download_url', url);
+  await gravarConfig('download_r2_key', ''); // o link passa a valer (a rota /download usa o R2 primeiro, se houver arquivo lá)
+  console.log(`[sala] instalador ${c.versao} publicado por link (${url})`);
+  res.json({ ok: true, url });
 });
 
 module.exports = router;
