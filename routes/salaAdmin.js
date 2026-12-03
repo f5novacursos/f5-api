@@ -196,7 +196,7 @@ router.post('/instalador/url', wrap(async (req, res) => {
 }));
 router.get('/config', wrap(async (req, res) => {
   const p = await L.precos();
-  res.json({ download_url: await lerConfig('download_url', ''), download_r2_key: await lerConfig('download_r2_key', ''), r2: require('../lib/r2').r2Configurado(), preco_mensal: p.mensal, preco_anual: p.anual, demo_dias: L.DEMO_DIAS, limite_alunos: L.LIMITE_PADRAO, mercado_pago: !!process.env.MERCADOPAGO_ACCESS_TOKEN, resend: !!process.env.RESEND_API_KEY, whatsapp: !!process.env.EVOLUTION_API_KEY });
+  res.json({ download_url: await lerConfig('download_url', ''), download_r2_key: await lerConfig('download_r2_key', ''), r2: require('../lib/r2').r2Configurado(), preco_mensal: p.mensal, preco_anual: p.anual, demo_dias: L.DEMO_DIAS, limite_alunos: L.LIMITE_PADRAO, mercado_pago: !!(process.env.SALA_MERCADOPAGO_ACCESS_TOKEN || process.env.MERCADOPAGO_ACCESS_TOKEN), resend: !!process.env.RESEND_API_KEY, whatsapp: !!process.env.EVOLUTION_API_KEY });
 }));
 router.put('/config', wrap(async (req, res) => {
   const b = req.body || {};
