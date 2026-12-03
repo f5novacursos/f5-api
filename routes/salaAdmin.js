@@ -135,6 +135,17 @@ router.post('/licencas/:id/pago', wrap(async (req, res) => {
   if (!r.ok) return res.status(404).json({ error: 'Licença não encontrada.' });
   res.json(r);
 }));
+// ZERAR PARA TESTE: volta a licença ao estado "sem pagamento" (demonstração vencida), ativa, sem vencimento.
+// Serve para refazer a compra com a mesma licença. Mantém o histórico de pagamentos. Recusa licença vitalícia.
+router.post('/licencas/:id/zerar', wrap(async (req, res) => {
+  const id = num(req.params.id);
+  const at = (await db.query(`SELECT * FROM sala_licencas WHERE id = $1`, [id])).rows[0];
+  if (!at) return res.status(404).json({ error: 'Licença não encontrada.' });
+  if (at.vitalicia) return res.status(400).json({ error: 'Licença vitalícia não pode ser zerada.' });
+  const r = await db.query(`UPDATE sala_licencas SET plano = 'demo', status = 'ativo', proximo_vencimento = NULL, demo_ate = NOW() - INTERVAL '1 day' WHERE id = $1 RETURNING *`, [id]);
+  console.log(`[sala admin] licença ${id} zerada para teste`);
+  res.json(resumo(r.rows[0]));
+}));
 // lembrete agora (WhatsApp + e-mail), sem esperar o dia certo
 router.post('/licencas/:id/lembrar', wrap(async (req, res) => {
   const l = (await db.query(`SELECT l.*, c.escola, c.responsavel, c.email, c.telefone, c.aceite_avisos FROM sala_licencas l JOIN sala_clientes c ON c.id = l.cliente_id WHERE l.id = $1`, [num(req.params.id)])).rows[0];
