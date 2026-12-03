@@ -1,16 +1,16 @@
 {
-  "versao": "0.9.76",
-  "sha256": "d0221cfd282ddff7c6f73d8bf34f1c75d1c4e1924e3951dcc62e6dec7dcd0e6a",
-  "tamanho": 2662717,
+  "versao": "0.9.77",
+  "sha256": "1c5556be0dc53b74081c1d0381d5a152fd335a24755f3ad2e2ebb316d0b771b5",
+  "tamanho": 2665540,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-03T13:13:58.509Z",
+  "publicadoEm": "2026-12-03T13:26:48.890Z",
   "novidades": [
     {
-      "versao": "0.9.76",
-      "titulo": "A faixa vermelha do espelhamento agora pode ser movida",
+      "versao": "0.9.77",
+      "titulo": "\"Procurar alunos\" mais forte para trazer de volta quem caiu",
       "itens": [
-        "Enquanto você espelha a tela (ou grava), a faixa vermelha com o botão \"Parar\" pode ser arrastada para qualquer lugar, para não ficar em cima de abas e menus. É só clicar nela (fora do botão) e arrastar.",
-        "Ela lembra onde você a deixou: nos próximos espelhamentos abre no mesmo lugar."
+        "O botão \"Procurar alunos\" agora faz uma busca bem mais insistente (cerca de 7 segundos): avisa todos os computadores da rede um por um e bate direto no último endereço de cada aluno que caiu, sem depender de o roteador deixar passar o aviso geral.",
+        "Quando a busca termina, o painel diz quantos alunos voltaram e, se algum continuar cinza, lembra que ele pode estar desligado, sem rede ou com o F5 Sala fechado."
       ]
     }
   ]
