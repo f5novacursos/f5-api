@@ -1,16 +1,16 @@
 {
-  "versao": "0.9.75",
-  "sha256": "b778979ae2c6225253ede2f8a04cee2a444fa8530436cce8af532aacabfb7ad7",
-  "tamanho": 2661312,
+  "versao": "0.9.76",
+  "sha256": "d0221cfd282ddff7c6f73d8bf34f1c75d1c4e1924e3951dcc62e6dec7dcd0e6a",
+  "tamanho": 2662717,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-03T13:01:11.613Z",
+  "publicadoEm": "2026-12-03T13:13:58.509Z",
   "novidades": [
     {
-      "versao": "0.9.75",
-      "titulo": "Painel mais limpo: avisos de queda compactos",
+      "versao": "0.9.76",
+      "titulo": "A faixa vermelha do espelhamento agora pode ser movida",
       "itens": [
-        "Os avisos de \"saiu da sala\" agora são etiquetas pequenas, lado a lado, em vez de faixas grandes que empurravam os alunos para baixo. Passe o mouse para ver o texto completo.",
-        "Nos cartões cinza de aluno desconectado saiu o botão \"Tirar da sala\": quando o aluno volta, o cartão some sozinho. O botão \"Ligar\" continua quando o computador pode ser ligado pela rede."
+        "Enquanto você espelha a tela (ou grava), a faixa vermelha com o botão \"Parar\" pode ser arrastada para qualquer lugar, para não ficar em cima de abas e menus. É só clicar nela (fora do botão) e arrastar.",
+        "Ela lembra onde você a deixou: nos próximos espelhamentos abre no mesmo lugar."
       ]
     }
   ]
