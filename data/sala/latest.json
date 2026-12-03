@@ -1,18 +1,16 @@
 {
-  "versao": "0.9.74",
-  "sha256": "87edea435995db464951890f3339f52b4fcd881f2d1af9651e4260e0374958b2",
-  "tamanho": 2606754,
+  "versao": "0.9.75",
+  "sha256": "b778979ae2c6225253ede2f8a04cee2a444fa8530436cce8af532aacabfb7ad7",
+  "tamanho": 2661312,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-11-23T16:14:11.185Z",
+  "publicadoEm": "2026-12-03T13:01:11.613Z",
   "novidades": [
     {
-      "versao": "0.9.74",
-      "titulo": "Prova: o aluno recebe o gabarito por e-mail (como no Google Forms)",
+      "versao": "0.9.75",
+      "titulo": "Painel mais limpo: avisos de queda compactos",
       "itens": [
-        "No começo da prova o aluno digita o nome e, logo abaixo, o e-mail (opcional). Quando a prova termina, ele recebe um e-mail com as respostas dele marcadas com ✅ e ❌, a alternativa certa de cada questão e a nota (se \"Mostrar a nota\" estiver ligado).",
-        "Em Provas → Montar, a nova opção \"Enviar o gabarito por e-mail\" deixa escolher: ao encerrar a prova (recomendado, para quem acaba cedo não passar o gabarito aos colegas), assim que o aluno terminar, ou não enviar.",
-        "Em Resultados aparece quantos alunos informaram e-mail e quantos já receberam, com o botão \"Enviar o gabarito por e-mail agora\" para mandar ou tentar de novo.",
-        "Para usar, confirme o seu e-mail uma vez em Ajustes → Backup (a mesma confirmação do backup semanal). O servidor só envia com essa confirmação e limita a quantidade de e-mails por dia."
+        "Os avisos de \"saiu da sala\" agora são etiquetas pequenas, lado a lado, em vez de faixas grandes que empurravam os alunos para baixo. Passe o mouse para ver o texto completo.",
+        "Nos cartões cinza de aluno desconectado saiu o botão \"Tirar da sala\": quando o aluno volta, o cartão some sozinho. O botão \"Ligar\" continua quando o computador pode ser ligado pela rede."
       ]
     }
   ]
