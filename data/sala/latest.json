@@ -1,15 +1,15 @@
 {
-  "versao": "0.9.79",
-  "sha256": "0f2bf5922e49b7f99971f82adb9a0239f99d94e987f8f4a30ec0e445c866fbe5",
-  "tamanho": 2667484,
+  "versao": "0.9.80",
+  "sha256": "f6caa6939b193fa8585940a9a60f376cb5af0379dc95ab0030db738c5d431412",
+  "tamanho": 2668413,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-03T14:26:46.977Z",
+  "publicadoEm": "2026-12-03T14:51:04.112Z",
   "novidades": [
     {
-      "versao": "0.9.79",
+      "versao": "0.9.80",
       "titulo": "Ajuste interno de segurança (sem mudança visível)",
       "itens": [
-        "Preparação para ligar a proteção do pacote de atualização no servidor: a partir desta versão, esta instalação interna já manda o token correto."
+        "O acesso sem licença desta instalação passa a morar só neste computador, fora do pacote de atualização que qualquer pessoa pode baixar pelo site."
       ]
     }
   ]
