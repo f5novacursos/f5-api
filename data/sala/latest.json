@@ -1,16 +1,15 @@
 {
-  "versao": "0.9.78",
-  "sha256": "f6aa9ab9e5ff829a64f2488d105bce48c42f0e8486f6bf3a887b880c40027a89",
-  "tamanho": 2667173,
+  "versao": "0.9.79",
+  "sha256": "0f2bf5922e49b7f99971f82adb9a0239f99d94e987f8f4a30ec0e445c866fbe5",
+  "tamanho": 2667484,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-03T13:50:10.841Z",
+  "publicadoEm": "2026-12-03T14:26:46.977Z",
   "novidades": [
     {
-      "versao": "0.9.78",
-      "titulo": "Barra de botões numa linha só e fim das telas pretas nos cartões",
+      "versao": "0.9.79",
+      "titulo": "Ajuste interno de segurança (sem mudança visível)",
       "itens": [
-        "A barra de botões do topo não quebra mais em duas linhas quando você inicia uma aula (aparecia o botão \"Aula ativa\" e os últimos botões caíam para baixo). Os botões ficaram um pouco mais juntos para caber tudo.",
-        "Cartões de aluno que ficavam em \"Aguardando imagem da tela...\" até você passar o mouse agora se corrigem sozinhos: o painel pede a imagem de novo a cada poucos segundos para quem estiver sem ela, e o aluno já manda o primeiro quadro na hora."
+        "Preparação para ligar a proteção do pacote de atualização no servidor: a partir desta versão, esta instalação interna já manda o token correto."
       ]
     }
   ]
