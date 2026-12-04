@@ -1,15 +1,17 @@
 {
-  "versao": "0.9.82",
-  "sha256": "eae323093f208afb905cffaeed532224d48b1688f4a5281a0712f6d878b2f016",
-  "tamanho": 2669731,
+  "versao": "0.9.83",
+  "sha256": "642d7e3db929886a15a593829ca3e9ee9c6eb32956df2cb8fa1eef9d783570ce",
+  "tamanho": 2676342,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-04T11:48:04.068Z",
+  "publicadoEm": "2026-12-04T13:33:27.065Z",
   "novidades": [
     {
-      "versao": "0.9.82",
-      "titulo": "Bloqueio de sites mais forte no Chrome e no Edge",
+      "versao": "0.9.83",
+      "titulo": "Prova: trava a resposta marcada e nota somando em tempo real",
       "itens": [
-        "Enquanto tiver algum site na sua lista de bloqueio, o F5 Sala agora também desliga o \"DNS seguro\" do Chrome e do Edge nos alunos — sem isso, esses navegadores podiam ignorar o bloqueio e abrir o site normalmente. Não afeta nenhum site que não esteja na sua lista."
+        "Na prova, depois de marcar uma alternativa não dá mais pra trocar. Dá pra pular uma questão e voltar nela depois, mas pra enviar a prova é preciso ter marcado todas.",
+        "Aparece um quadro \"Sua nota até agora\" embaixo das perguntas, somando sozinho conforme o aluno responde — sem revelar qual é a alternativa certa em nenhum momento.",
+        "Se o aluno trocar a rede do computador (ex.: Wi-Fi do celular) pra tentar escapar de um bloqueio em andamento, os bloqueios continuam valendo por 3 minutos antes de liberar sozinhos — tempo de sobra pra uma queda de internet de verdade se resolver, mas curto demais pra valer a pena esse truque."
       ]
     }
   ]
