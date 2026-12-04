@@ -1,15 +1,15 @@
 {
-  "versao": "0.9.81",
-  "sha256": "1e6ff0be0044b43558ceb47ad1543d094d13ccb7af53d6d92099c0e03fbf5cda",
-  "tamanho": 2668376,
+  "versao": "0.9.82",
+  "sha256": "eae323093f208afb905cffaeed532224d48b1688f4a5281a0712f6d878b2f016",
+  "tamanho": 2669731,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-03T16:43:45.257Z",
+  "publicadoEm": "2026-12-04T11:48:04.068Z",
   "novidades": [
     {
-      "versao": "0.9.81",
-      "titulo": "Ajuste interno de segurança (sem mudança visível)",
+      "versao": "0.9.82",
+      "titulo": "Bloqueio de sites mais forte no Chrome e no Edge",
       "itens": [
-        "O pacote de atualização que qualquer pessoa pode baixar pelo site não carrega mais nenhum vestígio do acesso interno da F5."
+        "Enquanto tiver algum site na sua lista de bloqueio, o F5 Sala agora também desliga o \"DNS seguro\" do Chrome e do Edge nos alunos — sem isso, esses navegadores podiam ignorar o bloqueio e abrir o site normalmente. Não afeta nenhum site que não esteja na sua lista."
       ]
     }
   ]
