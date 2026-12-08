@@ -59,6 +59,7 @@ app.use('/api/site-arquivos', require('./routes/site-arquivos'));
 app.use('/api/whatsapp',    adminAuth, require('./routes/whatsapp'));
 app.use('/api',             require('./routes/portfolio'));
 app.use('/api',             require('./routes/clientes-web'));
+app.use('/api',             require('./routes/clientes-ficha')); // ficha do cliente: soluções e cobranças (adminAuth em cada rota)
 
 // ── Webhooks externos ──────────────────────────────────────
 const { webhookInfinitePay, payRedirect } = require('./routes/pagamentos');
