@@ -77,11 +77,13 @@ router.get('/clientes-web/:id/ficha', adminAuth, async (req, res) => {
   try {
     const c = await cliente(req.params.id);
     if (!c) return res.status(404).json({ erro: 'Cliente não encontrado.' });
-    const [sol, cob] = await Promise.all([
+    const [sol, cob, prop] = await Promise.all([
       db.query('SELECT * FROM cliente_solucoes WHERE cliente_id=$1 ORDER BY data_inicio NULLS LAST, id', [c.id]),
       db.query('SELECT * FROM cliente_cobrancas WHERE cliente_id=$1 ORDER BY vencimento NULLS LAST, id', [c.id]),
+      /* propostas (Fase 6, routes/propostas.js): se a tabela ainda não existir, a ficha abre igual */
+      db.query('SELECT * FROM cliente_propostas WHERE cliente_id=$1 ORDER BY ano DESC, numero DESC', [c.id]).catch(() => ({ rows: [] })),
     ]);
-    res.json({ cliente: c, solucoes: sol.rows, cobrancas: cob.rows });
+    res.json({ cliente: c, solucoes: sol.rows, cobrancas: cob.rows, propostas: prop.rows });
   } catch (err) { res.status(500).json({ erro: err.message }); }
 });
 
