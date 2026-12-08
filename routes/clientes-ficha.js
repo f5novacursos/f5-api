@@ -57,7 +57,7 @@ db.query(`ALTER TABLE clientes_web ADD COLUMN IF NOT EXISTS logo_url VARCHAR(500
 db.query(`ALTER TABLE clientes_web ADD COLUMN IF NOT EXISTS encerrado_em DATE`)
   .catch(err => console.error('[clientes-ficha] migration encerrado_em:', err.message));
 
-const TIPOS_SOL = ['site','landing','sistema','loja','manutencao','suporte','plataforma','hospedagem','outro'];
+const TIPOS_SOL = ['site','landing','sistema','loja','manutencao','suporte','plataforma','hospedagem','automacao','outro'];
 const FORMAS    = ['avista','parcelado','mensal'];
 const SIT_SOL   = ['ativa','entregue','encerrada','cancelada'];
 const num  = v => { const n = Number(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
