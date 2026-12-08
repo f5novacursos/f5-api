@@ -218,39 +218,128 @@ router.post('/cliente-cobrancas/:id/baixa', adminAuth, async (req, res) => {
   } finally { if (cli) cli.release(); }
 });
 
-/* POST /api/clientes-web/:id/importar-legado → cria solução/cobrança a partir do cadastro antigo.
-   Só roda se o cliente ainda não tem nenhuma solução. Setup marcado como pago entra como cobrança
-   paga SEM lançar no Financeiro (o recebimento antigo já foi registrado lá ou fica como estava). */
+/* ── Passagem do cadastro antigo para soluções/cobranças ──
+   importarCliente(c, q): cria a solução de implantação (cobrança paga ou pendente
+   conforme status_pgto) e a solução mensal. NÃO lança nada no Financeiro (o que já
+   foi recebido já está lá ou fica como estava). Usada pela migração automática e
+   pelo botão da ficha (cliente cadastrado depois). */
+const NOME_PLANO = { vitrine:'Site Vitrine', lancamento:'Site Lançamento', presenca:'Site Presença', autoridade:'Site Autoridade', site_sistema:'Site + Sistema' };
+const isoDia = v => v ? (v instanceof Date ? v.toISOString().slice(0,10) : String(v).slice(0,10)) : null;
+async function importarCliente(c, q = db) {
+  const setup = num(c.setup_valor), mensal = num(c.mensalidade);
+  const inicio = isoDia(c.data_inicio);
+  const nomePlano = NOME_PLANO[c.plano] || 'Projeto';
+  const sit = (c.status === 'ativo' && !c.encerrado_em) ? 'ativa' : 'encerrada';
+  const criadas = { solucoes: [], cobrancas: [] };
+  if (setup > 0) {
+    const { rows: s } = await q.query(
+      `INSERT INTO cliente_solucoes (cliente_id,tipo,titulo,valor_total,forma,data_inicio,situacao,link,obs)
+       VALUES ($1,$2,$3,$4,'avista',$5,$6,$7,'Passado do cadastro antigo') RETURNING *`,
+      [c.id, c.plano === 'site_sistema' ? 'sistema' : 'site', nomePlano, setup, inicio, sit, c.dominio ? 'https://' + String(c.dominio).replace(/^https?:\/\//,'') : '']);
+    criadas.solucoes.push(s[0]);
+    const pago = c.status_pgto === 'pago';
+    const { rows: cb } = await q.query(
+      `INSERT INTO cliente_cobrancas (cliente_id,solucao_id,descricao,valor,vencimento,situacao,pago_em,obs)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'Passado do cadastro antigo') RETURNING *`,
+      [c.id, s[0].id, nomePlano + ' (implantação)', setup, inicio, pago ? 'pago' : 'pendente', pago ? inicio : null]);
+    criadas.cobrancas.push(cb[0]);
+  }
+  if (mensal > 0 && c.periodicidade !== 'avulso') {
+    const { rows: s } = await q.query(
+      `INSERT INTO cliente_solucoes (cliente_id,tipo,titulo,valor_total,forma,mensalidade,data_inicio,situacao,obs)
+       VALUES ($1,'manutencao',$2,0,'mensal',$3,$4,$5,'Passado do cadastro antigo') RETURNING *`,
+      [c.id, 'Mensalidade ' + nomePlano, mensal, isoDia(c.data_primeira_cobranca) || inicio, sit]);
+    criadas.solucoes.push(s[0]);
+  }
+  return criadas;
+}
+
+/* Pagamento parcial que hoje só está escrito na obs: troca a cobrança única pela divisão real */
+async function dividirCobranca(q, cob, partes) {
+  // partes: [{descricao, valor, situacao, vencimento}] — a 1ª reaproveita a cobrança importada
+  const [p0, ...resto] = partes;
+  await q.query(`UPDATE cliente_cobrancas SET descricao=$1, valor=$2, situacao=$3, pago_em=$4::date, vencimento=COALESCE($5::date, vencimento) WHERE id=$6`,
+    [p0.descricao, p0.valor, p0.situacao, p0.situacao === 'pago' ? (p0.vencimento || isoDia(cob.vencimento)) : null, p0.vencimento || null, cob.id]);
+  for (const p of resto) {
+    await q.query(`INSERT INTO cliente_cobrancas (cliente_id,solucao_id,descricao,valor,vencimento,situacao,obs) VALUES ($1,$2,$3,$4,$5,'pendente','Passado do cadastro antigo (pagamento parcial anotado na obs)')`,
+      [cob.cliente_id, cob.solucao_id, p.descricao, p.valor, p.vencimento || null]);
+  }
+}
+
+/* Migração automática, UMA vez (marca em sistema_migracoes), tudo numa transação.
+   Nada é apagado; nada é lançado no Financeiro. */
+async function migrarClientesAntigos() {
+  await db.query(`CREATE TABLE IF NOT EXISTS sistema_migracoes (nome VARCHAR(80) PRIMARY KEY, feito_em TIMESTAMP DEFAULT NOW(), resumo TEXT)`);
+  const { rows: ja } = await db.query(`SELECT 1 FROM sistema_migracoes WHERE nome='clientes_ficha_v1'`);
+  if (ja.length) return;
+  const q = await db.connect();
+  const log = [];
+  try {
+    await q.query('BEGIN');
+    await q.query(`LOCK TABLE cliente_solucoes IN EXCLUSIVE MODE`);
+    const { rows: clientes } = await q.query('SELECT * FROM clientes_web ORDER BY id');
+    const comSol = new Set((await q.query('SELECT DISTINCT cliente_id FROM cliente_solucoes')).rows.map(r => r.cliente_id));
+    /* Future: 2 cadastros (projeto + manutenção) → a manutenção vira solução do 1º */
+    const future = clientes.filter(c => /future/i.test(c.nome || ''));
+    const futureExtra = future.length === 2 ? future[1] : null, futurePrinc = future.length === 2 ? future[0] : null;
+    for (const c of clientes) {
+      if (comSol.has(c.id) || (futureExtra && c.id === futureExtra.id)) continue;
+      const cr = await importarCliente(c, q);
+      const cob = cr.cobrancas[0];
+      const setup = num(c.setup_valor);
+      if (cob && /quarto/i.test(c.nome) && setup === 6000) {
+        await dividirCobranca(q, cob, [
+          { descricao: cob.descricao + ' — entrada', valor: 4000, situacao: 'pago' },
+          { descricao: cob.descricao + ' — restante', valor: 2000, vencimento: '2026-12-07' },
+        ]);
+        log.push(`#${c.id} ${c.nome}: pago 4000, falta 2000 (07/12/2026)`);
+      } else if (cob && /mb engenharia/i.test(c.nome) && setup === 4000) {
+        const ini = isoDia(c.data_inicio);
+        await dividirCobranca(q, cob, [1,2,3,4].map(i => ({ descricao: cob.descricao + ` (${i}/4)`, valor: 1000, situacao: i === 1 ? 'pago' : 'pendente', vencimento: ini ? mais1mes(ini, i-1) : null })));
+        log.push(`#${c.id} ${c.nome}: 4x 1000, 1ª paga`);
+      } else {
+        log.push(`#${c.id} ${c.nome}: ${cr.solucoes.length} solução(ões), ${cr.cobrancas.length} cobrança(s)`);
+      }
+    }
+    if (futureExtra && !comSol.has(futureExtra.id)) {
+      const valor = num(futureExtra.setup_valor) || num(futureExtra.mensalidade);
+      if (valor > 0) {
+        const { rows: s } = await q.query(
+          `INSERT INTO cliente_solucoes (cliente_id,tipo,titulo,valor_total,forma,data_inicio,situacao,obs)
+           VALUES ($1,'manutencao','Manutenção',$2,'avista',$3,'ativa',$4) RETURNING id`,
+          [futurePrinc.id, valor, isoDia(futureExtra.data_inicio), 'Veio do cadastro #' + futureExtra.id + ' (unificado)']);
+        const pago = futureExtra.status_pgto === 'pago', venc = isoDia(futureExtra.proximo_vencimento) || isoDia(futureExtra.data_inicio);
+        await q.query(`INSERT INTO cliente_cobrancas (cliente_id,solucao_id,descricao,valor,vencimento,situacao,pago_em,obs) VALUES ($1,$2,'Manutenção',$3,$4,$5,$6,$7)`,
+          [futurePrinc.id, s[0].id, valor, venc, pago ? 'pago' : 'pendente', pago ? venc : null, 'Veio do cadastro #' + futureExtra.id]);
+      }
+      await q.query(`UPDATE clientes_web SET encerrado_em=COALESCE(encerrado_em, CURRENT_DATE), obs=CONCAT(COALESCE(obs,''), $1::text) WHERE id=$2`,
+        [`\n[unificado] Manutenção passou para a ficha do cliente #${futurePrinc.id}. Este cadastro não foi apagado.`, futureExtra.id]);
+      log.push(`Future: cadastro #${futureExtra.id} (R$ ${valor}) unificado na ficha #${futurePrinc.id}`);
+    }
+    await q.query(`INSERT INTO sistema_migracoes (nome, resumo) VALUES ('clientes_ficha_v1', $1)`, [log.join('\n')]);
+    await q.query('COMMIT');
+    console.log('[clientes-ficha] migração do cadastro antigo concluída:\n' + log.join('\n'));
+  } catch (err) {
+    try { await q.query('ROLLBACK'); } catch (e) {}
+    console.error('[clientes-ficha] migração falhou (nada foi gravado):', err.message);
+  } finally { q.release(); }
+}
+setTimeout(() => migrarClientesAntigos().catch(e => console.error('[clientes-ficha] migração:', e.message)), 4000);
+
+/* GET /api/clientes-web-migracao → o que a migração automática fez */
+router.get('/clientes-web-migracao', adminAuth, async (req, res) => {
+  try { const { rows } = await db.query(`SELECT * FROM sistema_migracoes WHERE nome='clientes_ficha_v1'`); res.json(rows[0] || null); }
+  catch (err) { res.json(null); }
+});
+
+/* POST /api/clientes-web/:id/importar-legado → para cliente sem soluções (ex.: cadastrado depois) */
 router.post('/clientes-web/:id/importar-legado', adminAuth, async (req, res) => {
   try {
     const c = await cliente(req.params.id);
     if (!c) return res.status(404).json({ erro: 'Cliente não encontrado.' });
     const { rows: ja } = await db.query('SELECT 1 FROM cliente_solucoes WHERE cliente_id=$1 LIMIT 1', [c.id]);
     if (ja.length) return res.status(409).json({ erro: 'Este cliente já tem soluções cadastradas.' });
-    const setup = num(c.setup_valor), mensal = num(c.mensalidade);
-    const inicio = c.data_inicio ? new Date(c.data_inicio).toISOString().slice(0,10) : null;
-    const nomePlano = { vitrine:'Site Vitrine', lancamento:'Site Lançamento', presenca:'Site Presença', autoridade:'Site Autoridade', site_sistema:'Site + Sistema' }[c.plano] || 'Projeto';
-    const criadas = { solucoes: [], cobrancas: [] };
-    if (setup > 0) {
-      const { rows: s } = await db.query(
-        `INSERT INTO cliente_solucoes (cliente_id,tipo,titulo,valor_total,forma,data_inicio,situacao,link,obs)
-         VALUES ($1,$2,$3,$4,'avista',$5,$6,$7,'Importado do cadastro antigo') RETURNING *`,
-        [c.id, c.plano === 'site_sistema' ? 'sistema' : 'site', nomePlano, setup, inicio, c.status === 'ativo' ? 'ativa' : 'encerrada', c.dominio ? 'https://' + String(c.dominio).replace(/^https?:\/\//,'') : '']);
-      criadas.solucoes.push(s[0]);
-      const pago = c.status_pgto === 'pago';
-      const { rows: cb } = await db.query(
-        `INSERT INTO cliente_cobrancas (cliente_id,solucao_id,descricao,valor,vencimento,situacao,pago_em,obs)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,'Importado do cadastro antigo — confira o valor pago') RETURNING *`,
-        [c.id, s[0].id, nomePlano + ' (implantação)', setup, inicio, pago ? 'pago' : 'pendente', pago ? inicio : null]);
-      criadas.cobrancas.push(cb[0]);
-    }
-    if (mensal > 0 && c.periodicidade !== 'avulso') {
-      const { rows: s } = await db.query(
-        `INSERT INTO cliente_solucoes (cliente_id,tipo,titulo,valor_total,forma,mensalidade,data_inicio,situacao,obs)
-         VALUES ($1,'manutencao',$2,0,'mensal',$3,$4,$5,'Importado do cadastro antigo') RETURNING *`,
-        [c.id, 'Mensalidade ' + nomePlano, mensal, data(c.data_primeira_cobranca) || inicio, c.status === 'ativo' ? 'ativa' : 'encerrada']);
-      criadas.solucoes.push(s[0]);
-    }
+    const criadas = await importarCliente(c);
     if (!criadas.solucoes.length) return res.status(400).json({ erro: 'O cadastro antigo não tem valor de implantação nem mensalidade para importar.' });
     res.status(201).json(criadas);
   } catch (err) { res.status(500).json({ erro: err.message }); }
