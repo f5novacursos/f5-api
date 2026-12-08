@@ -60,6 +60,7 @@ app.use('/api/whatsapp',    adminAuth, require('./routes/whatsapp'));
 app.use('/api',             require('./routes/portfolio'));
 app.use('/api',             require('./routes/clientes-web'));
 app.use('/api',             require('./routes/clientes-ficha')); // ficha do cliente: soluções e cobranças (adminAuth em cada rota)
+app.use('/api',             require('./routes/pre-cadastros')); // cadastro público por link (Fase 5): /cadastro público, /pre-cadastros com adminAuth
 
 // ── Webhooks externos ──────────────────────────────────────
 const { webhookInfinitePay, payRedirect } = require('./routes/pagamentos');
