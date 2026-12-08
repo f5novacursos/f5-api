@@ -164,32 +164,39 @@ router.get('/resumo', async (req, res) => {
         AND EXTRACT(YEAR FROM pagamento)=$1 AND EXTRACT(MONTH FROM pagamento)=$2
     `, [ano, m]);
 
-    /* MRR: só conta cliente ATIVO, com contrato já iniciado até o fim do mês
-       consultado, E com status_pgto='pago' (confirmado — o n8n atualiza isso
-       via webhook quando o InfinitePay confirma o pagamento). Antes contava
-       todo cliente ativo, mesmo os com pagamento 'pendente'/'vencido' —
-       mostrava como recebido um dinheiro que não tinha entrado.
-       ⚠️ Limites conhecidos: (1) não existe data de cancelamento na tabela,
-       então cliente que já saiu ainda conta pra MRR de meses em que estava
-       ativo mas também (incorretamente) depois, até status virar != 'ativo';
-       (2) status_pgto é o valor ATUAL do cliente, sem histórico — olhar mês
-       passado usa o status de pagamento de HOJE, não o de quando era aquele mês. */
+    /* CLIENTES WEB (Fase 4, 07/12/2026) — antes era o "MRR" lido de clientes_web
+       (status_pgto='pago' × mensalidade): um palpite, não dinheiro que entrou.
+       Agora o recebido de clientes vem das cobranças (cliente_cobrancas) com
+       baixa: a baixa lança a receita em `financeiro` (obs 'cliente_cobranca #id',
+       financeiro_id na cobrança). Para NÃO contar duas vezes, essas linhas de
+       `financeiro` saem de "avulsa" e entram em "clientes" — o total não muda.
+       Cobrança paga SEM lançamento (importada do cadastro antigo ou baixa com
+       "não lançar") não soma: o dinheiro já está no Financeiro por outro caminho
+       ou é de antes; aparece só como informação (receita_clientes_fora).
+       MRR agora = mensalidades das soluções mensais ativas (previsão). */
+    const vazio = { rows: [] };
+    const { rows: cobLig } = await db.query(
+      `SELECT id, financeiro_id, cliente_id FROM cliente_cobrancas WHERE financeiro_id IS NOT NULL`).catch(() => vazio);
+    const finDeCob = new Map(cobLig.map(c => [Number(c.financeiro_id), c]));
+    const { rows: cobFora } = await db.query(`
+      SELECT cc.id, cc.cliente_id, cw.nome, cc.descricao, cc.valor, cc.pago_em
+      FROM cliente_cobrancas cc LEFT JOIN clientes_web cw ON cw.id = cc.cliente_id
+      LEFT JOIN financeiro f ON f.id = cc.financeiro_id
+      WHERE cc.situacao='pago' AND f.id IS NULL
+        AND EXTRACT(YEAR FROM cc.pago_em)=$1 AND EXTRACT(MONTH FROM cc.pago_em)=$2
+      ORDER BY cc.pago_em DESC`, [ano, m]).catch(() => vazio);
     const { rows: mrr } = await db.query(`
-      SELECT COALESCE(SUM(mensalidade),0) as mrr, COUNT(*) as qt
-      FROM clientes_web
-      WHERE status='ativo' AND status_pgto='pago' AND (periodicidade IS NULL OR periodicidade != 'avulso')
-        AND (data_inicio IS NULL OR data_inicio <= (DATE_TRUNC('month', $1::date) + INTERVAL '1 month' - INTERVAL '1 day'))
-    `, [refMes + '-01']);
-
-    /* Lista de quem compõe o MRR, pro relatório mostrar de onde vem o
-       dinheiro (mesmo critério de data da query acima) — não só o total. */
-    const { rows: clientesMrr } = await db.query(`
-      SELECT id, nome, plano, mensalidade
-      FROM clientes_web
-      WHERE status='ativo' AND status_pgto='pago' AND (periodicidade IS NULL OR periodicidade != 'avulso')
-        AND (data_inicio IS NULL OR data_inicio <= (DATE_TRUNC('month', $1::date) + INTERVAL '1 month' - INTERVAL '1 day'))
-      ORDER BY mensalidade DESC
-    `, [refMes + '-01']);
+      SELECT COALESCE(SUM(s.mensalidade),0) as mrr, COUNT(DISTINCT s.cliente_id) as qt
+      FROM cliente_solucoes s JOIN clientes_web cw ON cw.id = s.cliente_id
+      WHERE s.forma='mensal' AND s.situacao='ativa' AND s.mensalidade > 0
+        AND cw.encerrado_em IS NULL AND COALESCE(cw.status,'ativo') = 'ativo'
+        AND (s.data_inicio IS NULL OR s.data_inicio <= (DATE_TRUNC('month', $1::date) + INTERVAL '1 month' - INTERVAL '1 day'))
+    `, [refMes + '-01']).catch(() => vazio);
+    const { rows: aReceberCli } = await db.query(`
+      SELECT COALESCE(SUM(valor),0) as total, COUNT(*) as qt,
+             COALESCE(SUM(valor) FILTER (WHERE vencimento < CURRENT_DATE),0) as atrasado,
+             COUNT(*) FILTER (WHERE vencimento < CURRENT_DATE) as qt_atrasadas
+      FROM cliente_cobrancas WHERE situacao='pendente'`).catch(() => vazio);
 
     /* Inadimplência: antes só contava quem tinha status='inadimplente' (flag
        manual), ignorando aluno com status_pagamento 'pendente' ou 'parcial'
@@ -257,6 +264,11 @@ router.get('/resumo', async (req, res) => {
         AND (recorrente IS NULL OR recorrente = false)
       GROUP BY tipo
     `, [ano]);
+    const idsCob = [...finDeCob.keys()];
+    const { rows: anoCli } = idsCob.length ? await db.query(`
+      SELECT COALESCE(SUM(valor),0) as total FROM financeiro
+      WHERE EXTRACT(YEAR FROM data)=$1 AND status='pago' AND tipo='receita' AND id = ANY($2::int[])
+    `, [ano, idsCob]) : { rows: [{ total: 0 }] };
 
     const { rows: totalMatriculasAno } = await db.query(`
       SELECT COALESCE(SUM(valor),0) as total
@@ -280,16 +292,24 @@ router.get('/resumo', async (req, res) => {
       pago_mes: descPagos.has(r.descricao),
     }));
 
-    const receitaAvulsa    = lancMes.filter(l=>l.tipo==='receita' && l.status==='pago').reduce((s,l)=>s+parseFloat(l.total),0);
+    /* Cada lançamento do mês diz se veio de uma cobrança de cliente (baixa) */
+    lancDetalhes.forEach(l => { const c = finDeCob.get(Number(l.id)); l.cobranca_id = c ? c.id : null; l.cliente_id = c ? c.cliente_id : null; });
+    const somaLanc = f => lancDetalhes.filter(f).reduce((s,l)=>s+parseFloat(l.valor||0),0);
+    const receitaClientes  = somaLanc(l => l.tipo==='receita' && l.status==='pago' && l.cobranca_id);
+    const receitaAvulsa    = somaLanc(l => l.tipo==='receita' && l.status==='pago' && !l.cobranca_id);
     const receitaAvulsaPendente = lancMes.filter(l=>l.tipo==='receita' && l.status==='pendente').reduce((s,l)=>s+parseFloat(l.total),0);
     const despesaTotal     = lancMes.filter(l=>l.tipo==='despesa' && l.status==='pago').reduce((s,l)=>s+parseFloat(l.total),0);
     const despesaPendente  = lancMes.filter(l=>l.tipo==='despesa' && l.status==='pendente').reduce((s,l)=>s+parseFloat(l.total),0);
     const receitaMatriculas = parseFloat(matriculas[0]?.total||0);
-    const mrrWeb           = parseFloat(mrr[0]?.mrr||0);
-    const receitaTotal     = receitaMatriculas + receitaAvulsa + mrrWeb;
+    const mrrPrevisto      = parseFloat(mrr[0]?.mrr||0);
+    const receitaTotal     = receitaMatriculas + receitaAvulsa + receitaClientes;
     const saldo            = receitaTotal - despesaTotal;
+    /* Tela antiga: a fatia "Clientes Web" abre a lista clientes_mrr → agora quem pagou no mês */
+    const clientesMrr = lancDetalhes.filter(l => l.tipo==='receita' && l.status==='pago' && l.cobranca_id)
+      .map(l => ({ id: l.cliente_id, nome: l.cliente || '—', plano: l.descricao, mensalidade: l.valor }));
 
-    const anoRecAvulsa  = totaisAno.find(t=>t.tipo==='receita') ? parseFloat(totaisAno.find(t=>t.tipo==='receita').total) : 0;
+    const anoRecCli     = parseFloat(anoCli[0]?.total||0);
+    const anoRecAvulsa  = (totaisAno.find(t=>t.tipo==='receita') ? parseFloat(totaisAno.find(t=>t.tipo==='receita').total) : 0) - anoRecCli;
     const anoDesp       = totaisAno.find(t=>t.tipo==='despesa') ? parseFloat(totaisAno.find(t=>t.tipo==='despesa').total) : 0;
     const anoMatriculas = parseFloat(totalMatriculasAno[0]?.total||0);
 
@@ -298,15 +318,22 @@ router.get('/resumo', async (req, res) => {
       receita_matriculas: receitaMatriculas,
       receita_avulsa:     receitaAvulsa,
       receita_avulsa_pendente: receitaAvulsaPendente,
-      receita_web_mrr:    mrrWeb,
+      receita_web_mrr:    receitaClientes, // nome mantido (tela antiga e Início): agora = recebido de clientes no mês
+      receita_clientes:   receitaClientes,
+      receita_clientes_fora: cobFora.reduce((s,c)=>s+parseFloat(c.valor||0),0),
+      cobrancas_fora:     cobFora,
       receita_total:      receitaTotal,
       despesa_total:      despesaTotal,
       despesa_pendente:   despesaPendente,
       saldo,
       margem: receitaTotal ? Math.round((saldo/receitaTotal)*100) : 0,
       qt_matriculas:      parseInt(matriculas[0]?.qt||0),
-      mrr_clientes:       mrrWeb,
+      mrr_clientes:       mrrPrevisto,
       qt_clientes_ativos: parseInt(mrr[0]?.qt||0),
+      clientes_a_receber: parseFloat(aReceberCli[0]?.total||0),
+      clientes_atrasado:  parseFloat(aReceberCli[0]?.atrasado||0),
+      qt_cobrancas_atrasadas: parseInt(aReceberCli[0]?.qt_atrasadas||0),
+      ano_receita_clientes:   anoRecCli,
       inadimplencia:      parseFloat(inadimp[0]?.total||0),
       qt_inadimplentes:   parseInt(inadimp[0]?.qt||0),
       ano_receita_matriculas: anoMatriculas,

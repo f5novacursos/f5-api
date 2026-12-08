@@ -218,6 +218,63 @@ router.post('/cliente-cobrancas/:id/baixa', adminAuth, async (req, res) => {
   } finally { if (cli) cli.release(); }
 });
 
+/* ── Financeiro (Fase 4): todas as cobranças de todos os clientes ──
+   GET /api/cliente-cobrancas → { cobrancas (com nome do cliente e da solução), solucoes } */
+router.get('/cliente-cobrancas', adminAuth, async (req, res) => {
+  try {
+    const [cob, sol] = await Promise.all([
+      db.query(`SELECT cc.*, cw.nome AS cliente_nome, s.titulo AS solucao_titulo
+        FROM cliente_cobrancas cc LEFT JOIN clientes_web cw ON cw.id = cc.cliente_id
+        LEFT JOIN cliente_solucoes s ON s.id = cc.solucao_id
+        WHERE cc.situacao <> 'cancelada' ORDER BY cc.vencimento NULLS LAST, cc.id`),
+      db.query(`SELECT s.*, cw.nome AS cliente_nome, cw.encerrado_em AS cliente_encerrado_em, cw.status AS cliente_status
+        FROM cliente_solucoes s LEFT JOIN clientes_web cw ON cw.id = s.cliente_id ORDER BY s.cliente_id, s.id`),
+    ]);
+    res.json({ cobrancas: cob.rows, solucoes: sol.rows });
+  } catch (err) { res.status(500).json({ erro: err.message }); }
+});
+
+/* POST /api/cliente-cobrancas/gerar-mensalidades { mes:'YYYY-MM' }
+   Cria a cobrança PENDENTE do mês para cada solução mensal ativa de cliente ativo
+   que ainda não tem cobrança com vencimento naquele mês (nem cancelada — se o
+   Eduardo cancelou, não recria). Só cria pendente: nada vai para o Financeiro
+   até a baixa. Clicar duas vezes não duplica (trava + checagem). */
+router.post('/cliente-cobrancas/gerar-mensalidades', adminAuth, async (req, res) => {
+  const mes = String((req.body || {}).mes || '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(mes)) return res.status(400).json({ erro: 'Mês inválido (use AAAA-MM).' });
+  let q;
+  try {
+    q = await db.connect();
+    await q.query('BEGIN');
+    await q.query(`SELECT pg_advisory_xact_lock(4042026)`);
+    const ini = mes + '-01';
+    const { rows: sols } = await q.query(`
+      SELECT s.* FROM cliente_solucoes s JOIN clientes_web cw ON cw.id = s.cliente_id
+      WHERE s.forma='mensal' AND s.situacao='ativa' AND s.mensalidade > 0
+        AND cw.encerrado_em IS NULL AND COALESCE(cw.status,'ativo') = 'ativo'
+        AND (s.data_inicio IS NULL OR s.data_inicio <= (DATE_TRUNC('month', $1::date) + INTERVAL '1 month' - INTERVAL '1 day'))
+        AND NOT EXISTS (SELECT 1 FROM cliente_cobrancas cc WHERE cc.solucao_id = s.id
+          AND DATE_TRUNC('month', cc.vencimento) = DATE_TRUNC('month', $1::date))
+      ORDER BY s.cliente_id, s.id`, [ini]);
+    const [y, m] = mes.split('-').map(Number);
+    const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const NOMES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+    const criadas = [];
+    for (const s of sols) {
+      const dia = s.data_inicio ? Math.min(new Date(s.data_inicio).getUTCDate(), ultimo) : Math.min(10, ultimo);
+      const { rows } = await q.query(
+        `INSERT INTO cliente_cobrancas (cliente_id,solucao_id,descricao,valor,vencimento,obs) VALUES ($1,$2,$3,$4,$5,'Mensalidade gerada pelo Financeiro') RETURNING *`,
+        [s.cliente_id, s.id, `${s.titulo} — ${NOMES[m-1]}/${y}`, num(s.mensalidade), `${mes}-${String(dia).padStart(2,'0')}`]);
+      criadas.push(rows[0]);
+    }
+    await q.query('COMMIT');
+    res.status(201).json({ criadas: criadas.length, cobrancas: criadas });
+  } catch (err) {
+    try { if (q) await q.query('ROLLBACK'); } catch (e) {}
+    res.status(500).json({ erro: err.message });
+  } finally { if (q) q.release(); }
+});
+
 /* ── Passagem do cadastro antigo para soluções/cobranças ──
    importarCliente(c, q): cria a solução de implantação (cobrança paga ou pendente
    conforme status_pgto) e a solução mensal. NÃO lança nada no Financeiro (o que já
