@@ -41,8 +41,10 @@ db.query(`ALTER TABLE clientes_web ADD COLUMN IF NOT EXISTS vencimento_dominio D
 db.query(`ALTER TABLE clientes_web ALTER COLUMN status_pgto SET DEFAULT 'pendente'`)
   .catch(err => console.error('[clientes-web] migration default status_pgto:', err.message));
 
-/* GET /api/clientes-web */
-router.get('/clientes-web', async (req, res) => {
+/* GET /api/clientes-web — só admin: a lista tem WhatsApp, valores e obs
+   dos clientes. Antes ficava aberta para qualquer um na internet. O site
+   público (portfólio) usa routes/portfolio.js, não esta rota. */
+router.get('/clientes-web', adminAuth, async (req, res) => {
   try {
     const { rows } = await db.query('SELECT * FROM clientes_web ORDER BY id ASC');
     res.json(rows);
