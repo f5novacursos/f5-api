@@ -5,6 +5,9 @@ const lixeira = require('../lib/lixeira');
 /* Auto-migration — adiciona coluna tem_notebook se não existir */
 db.query("ALTER TABLE alunos ADD COLUMN IF NOT EXISTS tem_notebook BOOLEAN DEFAULT false")
   .catch(() => {});
+/* Auto-migration — responsável (aluno menor de idade), usado pelo cadastro novo do admin */
+db.query("ALTER TABLE alunos ADD COLUMN IF NOT EXISTS responsavel TEXT, ADD COLUMN IF NOT EXISTS responsavel_wa TEXT")
+  .catch(() => {});
 
 // GET /api/alunos
 router.get('/', async (req, res, next) => {
@@ -140,6 +143,8 @@ router.put('/:id', async (req, res, next) => {
     if ('valor_restante' in req.body) { params.push(req.body.valor_restante || null); sets.push(`valor_restante = $${params.length}`); }
     if ('prox_pgto' in req.body)      { params.push(req.body.prox_pgto || null);      sets.push(`prox_pgto = $${params.length}`); }
     if ('obs' in req.body)            { params.push(req.body.obs ?? null);            sets.push(`obs = $${params.length}`); }
+    if ('responsavel' in req.body)    { params.push(req.body.responsavel || null);    sets.push(`responsavel = $${params.length}`); }
+    if ('responsavel_wa' in req.body) { params.push(req.body.responsavel_wa || null); sets.push(`responsavel_wa = $${params.length}`); }
 
     params.push(req.params.id);
     const { rows } = await db.query(
