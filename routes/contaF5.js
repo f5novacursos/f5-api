@@ -22,6 +22,27 @@ const authLimiter = rateLimit({
 
 const normalizeEmail = (value) => String(value || '').trim().toLowerCase();
 const validEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+// Erros de digitação comuns nos provedores mais usados → domínio correto
+const DOMINIOS_ERRADOS = {
+  'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gemeil.com': 'gmail.com',
+  'gmeil.com': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.cm': 'gmail.com', 'gmail.co': 'gmail.com',
+  'gmail.com.br': 'gmail.com', 'gnail.com': 'gmail.com', 'gmaill.com': 'gmail.com', 'gimail.com': 'gmail.com',
+  'gmal.com': 'gmail.com', 'gmail.comm': 'gmail.com', 'gmail.vom': 'gmail.com', 'ggmail.com': 'gmail.com',
+  'hotmial.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'hotnail.com': 'hotmail.com', 'hotmail.con': 'hotmail.com',
+  'hotmeil.com': 'hotmail.com', 'hotmal.com': 'hotmail.com', 'homail.com': 'hotmail.com', 'hotmail.cm': 'hotmail.com',
+  'outlok.com': 'outlook.com', 'outloo.com': 'outlook.com', 'outlook.con': 'outlook.com', 'outluk.com': 'outlook.com',
+  'yahooo.com': 'yahoo.com', 'yaho.com': 'yahoo.com', 'yahoo.con': 'yahoo.com', 'yhoo.com': 'yahoo.com',
+  'yahoo.com.b': 'yahoo.com.br', 'yahoo.com.brr': 'yahoo.com.br', 'icloud.con': 'icloud.com', 'iclod.com': 'icloud.com'
+};
+
+// Devolve a mensagem de erro se o e-mail tiver erro de digitação evidente; senão null.
+function emailComErroDeDigitacao(email) {
+  const [local, dominio] = String(email || '').split('@');
+  const certo = DOMINIOS_ERRADOS[dominio];
+  if (!certo) return null;
+  return 'Esse e-mail parece estar errado (“@' + dominio + '”). Você quis dizer ' + local + '@' + certo + '? Corrija e tente de novo.';
+}
 const normalizeLoginName = (value) => String(value || '')
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '')
@@ -109,6 +130,8 @@ router.post('/cadastro', authLimiter, async (req, res, next) => {
     const cidade = String(req.body.cidade || '').trim().replace(/\s+/g, ' ');
     if (nome.length < 2 || nome.length > 200) return res.status(400).json({ error: 'Informe seu nome.' });
     if (!validEmail(email)) return res.status(400).json({ error: 'Informe um e-mail válido.' });
+    const erroDigitacao = emailComErroDeDigitacao(email);
+    if (erroDigitacao) return res.status(400).json({ error: erroDigitacao });
     if (senha.length < 8 || senha.length > 100) return res.status(400).json({ error: 'A senha precisa ter pelo menos 8 caracteres.' });
     if (cidade.length < 2 || cidade.length > 160) return res.status(400).json({ error: 'Informe sua cidade.' });
 
@@ -551,6 +574,8 @@ router.post('/email/solicitar', authLimiter, alunoAuth, async (req, res, next) =
     const novoEmail = normalizeEmail(req.body.novo_email);
     const senha = String(req.body.senha || '');
     if (!validEmail(novoEmail) || novoEmail.length > 180) return res.status(400).json({ error: 'Informe um e-mail válido.' });
+    const erroDigitacao = emailComErroDeDigitacao(novoEmail);
+    if (erroDigitacao) return res.status(400).json({ error: erroDigitacao });
 
     await ensureEmailChangeTable();
     const found = await db.query('SELECT * FROM ead_usuarios WHERE id = $1 AND deletado_em IS NULL', [req.aluno.id]);
