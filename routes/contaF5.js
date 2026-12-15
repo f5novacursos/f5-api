@@ -691,6 +691,32 @@ router.post('/email/confirmar', authLimiter, alunoAuth, async (req, res, next) =
 });
 
 // PUT /api/conta-f5/nome-certificado — nome impresso no certificado, separado do login e do nome da conta.
+// PUT /api/conta-f5/senha — aluno logado troca a própria senha (senha atual + nova)
+router.put('/senha', authLimiter, alunoAuth, async (req, res, next) => {
+  try {
+    const atual = String(req.body.senha_atual || '');
+    const nova = String(req.body.nova_senha || '');
+    if (nova.length < 8 || nova.length > 100) return res.status(400).json({ error: 'A nova senha precisa ter pelo menos 8 caracteres.' });
+    const found = await db.query('SELECT id, senha_hash, perfil FROM ead_usuarios WHERE id = $1 AND deletado_em IS NULL', [req.aluno.id]);
+    if (!found.rows.length) return res.status(404).json({ error: 'Conta não encontrada.' });
+    const user = found.rows[0];
+    if (user.perfil === 'kids') return res.status(400).json({ error: 'Para contas Kids, troque a senha no card "Senha e e-mail de recuperação".' });
+    // Quem entra só com Google não tem senha ainda: pode criar uma sem informar a atual.
+    if (user.senha_hash) {
+      if (!atual || !(await bcrypt.compare(atual, user.senha_hash))) {
+        return res.status(403).json({ error: 'A senha atual está incorreta. Se não lembra dela, use "Esqueci minha senha".' });
+      }
+      if (atual === nova) return res.status(400).json({ error: 'A nova senha precisa ser diferente da atual.' });
+    }
+    const hash = await bcrypt.hash(nova, 12);
+    await db.query('UPDATE ead_usuarios SET senha_hash = $1 WHERE id = $2', [hash, user.id]);
+    await db.query('UPDATE digitacao_usuarios SET senha_hash = $1 WHERE ead_usuario_id = $2', [hash, user.id]).catch(() => {});
+    res.json({ ok: true, msg: 'Senha alterada com sucesso! Use a senha nova no próximo acesso.' });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.put('/nome-certificado', authLimiter, alunoAuth, async (req, res, next) => {
   try {
     // Só contas web (ead_usuarios). Tokens de outros tipos têm ids de outras tabelas.
