@@ -139,7 +139,7 @@ router.post('/cadastro', authLimiter, async (req, res, next) => {
       'SELECT id FROM ead_usuarios WHERE LOWER(email) = $1 AND deletado_em IS NULL',
       [email]
     );
-    if (existing.rows.length) return res.status(409).json({ error: 'Este e-mail já possui uma Conta F5. Entre com sua senha.' });
+    if (existing.rows.length) return res.status(409).json({ error: 'Esse e-mail já tem cadastro. Não precisa criar de novo: toque em “Entrar” e use sua senha. Se esqueceu, toque em “Esqueci minha senha”.' });
 
     const hash = await bcrypt.hash(senha, 12);
     const { rows } = await db.query(
@@ -153,7 +153,7 @@ router.post('/cadastro', authLimiter, async (req, res, next) => {
     const courses = await cursosAtivos(user.id);
     res.status(201).json({ token: signToken(user, courses), usuario: publicUser(user, courses) });
   } catch (error) {
-    if (error.code === '23505') return res.status(409).json({ error: 'Este e-mail já possui uma Conta F5.' });
+    if (error.code === '23505') return res.status(409).json({ error: 'Esse e-mail já tem cadastro. Toque em “Entrar” e use sua senha.' });
     next(error);
   }
 });
@@ -591,7 +591,7 @@ router.post('/email/solicitar', authLimiter, alunoAuth, async (req, res, next) =
       }
     }
     if (await emailEmUso(novoEmail, user.id)) {
-      return res.status(409).json({ error: 'Este e-mail já está em uso por outra conta.' });
+      return res.status(409).json({ error: 'Esse e-mail já está cadastrado em outra conta F5. Confira se digitou certo. Se ele é seu e você já tem conta, saia desta e entre com ele; se precisar de ajuda, chame a F5 pelo WhatsApp.' });
     }
 
     const recent = await db.query(
