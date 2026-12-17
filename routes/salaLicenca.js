@@ -191,8 +191,10 @@ router.post('/equipe', async (req, res) => {
   if (!a) return res.status(404).json({ error: 'Chave não encontrada.', codigo: 'chave_invalida' });
   const ok = await db.query(`SELECT 1 FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'professor' AND hash = $2 AND ativa = TRUE LIMIT 1`, [a.lic.id, m.hash]);
   if (!ok.rows.length) return res.status(403).json({ error: 'Este computador não está ativado nesta licença.', codigo: 'maquina_nao_ativada' });
-  const { rows } = await db.query('SELECT id, nome FROM sala_equipe WHERE cliente_id = $1 AND ativo = TRUE ORDER BY LOWER(nome)', [a.lic.cliente_id]);
-  res.json({ ok: true, escola: a.cliente.escola, responsavel: a.cliente.responsavel || '', professores: rows });
+  const { rows } = await db.query('SELECT id, nome, email FROM sala_equipe WHERE cliente_id = $1 AND ativo = TRUE ORDER BY LOWER(nome)', [a.lic.cliente_id]);
+  // gerenciada = o responsável já cadastrou alguém: a partir daí só entra no programa quem está na lista (o responsável sempre entra)
+  const dono = { nome: a.cliente.responsavel || a.cliente.escola, email: a.cliente.email, dono: true };
+  res.json({ ok: true, escola: a.cliente.escola, gerenciada: rows.length > 0, professores: [dono, ...rows.map((r) => ({ nome: r.nome, email: r.email }))] });
 });
 
 // GET /api/sala/licenca/google-config → { client_id } (o site usa para mostrar o botão "Continuar com o Google")
