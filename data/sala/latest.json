@@ -1,15 +1,15 @@
 {
-  "versao": "0.9.86",
-  "sha256": "5f1c48325da7a349e86ee97004eb8d1fe898411e0df21cd78b7777c2dae5ab04",
-  "tamanho": 2687280,
+  "versao": "0.9.87",
+  "sha256": "c41255eeb6c0f39539c7bdc280e6c3dcd976ac2edc2f2022441581ca3fc1c209",
+  "tamanho": 2687647,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-17T15:55:24.027Z",
+  "publicadoEm": "2026-12-17T16:20:06.707Z",
   "novidades": [
     {
-      "versao": "0.9.86",
-      "titulo": "Avisos de entrada e saída não mexem mais nos cartões",
+      "versao": "0.9.87",
+      "titulo": "Linha do contador de alunos fica sempre numa linha só",
       "itens": [
-        "Os avisos \"saiu da sala\" agora ficam menores e na mesma linha de \"N aluno(s) encontrado(s)... Ações em\", sem empurrar os cartões dos alunos para baixo."
+        "O texto \"N aluno(s) encontrado(s)\" e \"Ações em\" não quebram mais em duas linhas quando há avisos de saída; os avisos ocupam só o espaço que sobra (até 3)."
       ]
     }
   ]
