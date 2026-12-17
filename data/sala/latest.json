@@ -1,18 +1,17 @@
 {
-  "versao": "0.9.89",
-  "sha256": "f00a9611fcc25e69e524e74ffc8675144e05377e44e839c955ad38bd3c255b9b",
-  "tamanho": 2693362,
+  "versao": "0.9.90",
+  "sha256": "a46a2acf973bec02190d07cf98bec046c136f8636aad409f6e2eede756088d95",
+  "tamanho": 2698285,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-17T18:38:24.581Z",
+  "publicadoEm": "2026-12-17T18:44:14.972Z",
   "novidades": [
     {
-      "versao": "0.9.89",
-      "titulo": "Histórico de provas: nenhuma prova se perde e dá para repetir",
+      "versao": "0.9.90",
+      "titulo": "Histórico das turmas organizado por mês e por dia",
       "itens": [
-        "Em Provas, no fim da página, o novo \"Histórico de provas\" guarda toda prova enviada, organizada por mês e por dia, com as notas e as respostas de cada aluno.",
-        "\"Aplicar de novo\" reabre a mesma prova (mesmas questões e gabarito) para você enviar à turma outra vez, sem perder as notas da aplicação anterior.",
-        "Cada prova tem \"Ver notas\", \"Exportar notas\" e \"Arquivar\". As arquivadas ficam em \"Arquivadas\" e podem ser restauradas.",
-        "Enviar de novo ou montar outra prova não apaga mais os resultados da anterior."
+        "Em Turmas → Diário e frequência, \"Aulas dadas\" agora mostra todas as aulas (antes só as 20 últimas), separadas por mês e por dia, com o mês atual aberto.",
+        "Novo filtro por turma e, em cada aula, o horário, o título, os computadores e quantos alunos estiveram presentes.",
+        "Cada aula pode ser arquivada (botão \"Arquivar\") e restaurada em \"Arquivadas\". Arquivar só esconde da lista: o diário e a frequência da turma continuam completos."
       ]
     }
   ]
