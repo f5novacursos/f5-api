@@ -196,7 +196,7 @@ router.post('/chamados/:id/responder', wrap(async (req, res) => {
 }));
 
 // ---------- configurações ----------
-const CHAVES_CONFIG = ['download_url', 'download_r2_key', 'preco_mensal', 'preco_anual'];
+const CHAVES_CONFIG = ['download_url', 'download_r2_key', 'preco_mensal', 'preco_anual', 'promo_mensal', 'promo_anual', 'promo_ate'];
 // Envio do instalador direto para o armazenamento (R2): devolve um endereço temporário de envio (PUT) e a chave do arquivo
 router.post('/instalador/url', wrap(async (req, res) => {
   const r2 = require('../lib/r2');
@@ -207,7 +207,7 @@ router.post('/instalador/url', wrap(async (req, res) => {
 }));
 router.get('/config', wrap(async (req, res) => {
   const p = await L.precos();
-  res.json({ download_url: await lerConfig('download_url', ''), download_r2_key: await lerConfig('download_r2_key', ''), r2: require('../lib/r2').r2Configurado(), preco_mensal: p.mensal, preco_anual: p.anual, demo_dias: L.DEMO_DIAS, limite_alunos: L.LIMITE_PADRAO, mercado_pago: !!(process.env.SALA_MERCADOPAGO_ACCESS_TOKEN || process.env.MERCADOPAGO_ACCESS_TOKEN), resend: !!process.env.RESEND_API_KEY, whatsapp: !!process.env.EVOLUTION_API_KEY });
+  res.json({ download_url: await lerConfig('download_url', ''), download_r2_key: await lerConfig('download_r2_key', ''), r2: require('../lib/r2').r2Configurado(), preco_mensal: p.normal.mensal, preco_anual: p.normal.anual, promocao: p.promocao, demo_dias: L.DEMO_DIAS, limite_alunos: L.LIMITE_PADRAO, mercado_pago: !!(process.env.SALA_MERCADOPAGO_ACCESS_TOKEN || process.env.MERCADOPAGO_ACCESS_TOKEN), resend: !!process.env.RESEND_API_KEY, whatsapp: !!process.env.EVOLUTION_API_KEY });
 }));
 router.put('/config', wrap(async (req, res) => {
   const b = req.body || {};
@@ -216,6 +216,8 @@ router.put('/config', wrap(async (req, res) => {
     if (k === 'download_url' && b[k] && !/^https:\/\/[^\s]+$/.test(String(b[k]))) return res.status(400).json({ error: 'O endereço do download precisa começar com https://' });
     if (k === 'download_r2_key' && b[k] && !/^sala\/instalador\/[A-Za-z0-9._-]+$/.test(String(b[k]))) return res.status(400).json({ error: 'Arquivo do instalador inválido.' });
     if (k.startsWith('preco_') && !(Number(b[k]) > 0)) return res.status(400).json({ error: 'Preço inválido.' });
+    if (k.startsWith('promo_') && k !== 'promo_ate' && !(Number(b[k]) >= 0)) return res.status(400).json({ error: 'Preço de lançamento inválido (use 0 para desligar a promoção).' });
+    if (k === 'promo_ate' && !/^\d{4}-\d{2}-\d{2}$/.test(String(b[k]))) return res.status(400).json({ error: 'A data final da promoção precisa ser AAAA-MM-DD.' });
     await gravarConfig(k, b[k]);
   }
   res.json({ ok: true });

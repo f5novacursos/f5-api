@@ -95,12 +95,12 @@ router.get('/conta', async (req, res) => {
   try {
     const cl = await clienteDoToken(req, res); if (!cl) return;
     const ls = (await db.query('SELECT * FROM sala_licencas WHERE cliente_id = $1 ORDER BY id ASC', [cl.id])).rows;
-    const desde = new Date(Date.now() - 30 * L.DIA); const out = [];
+    const desde = new Date(Date.now() - 30 * L.DIA); const out = []; const pr = await L.precos();
     for (const l of ls) {
       const s = L.situacao(l);
       const alunos = (await db.query(`SELECT COUNT(*)::int AS n FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'aluno' AND ultimo_visto >= $2`, [l.id, desde])).rows[0].n;
       const profs = (await db.query(`SELECT COUNT(*)::int AS n FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'professor' AND ativa = TRUE`, [l.id])).rows[0].n;
-      out.push({ id: l.id, sala: l.sala, chave: l.chave, plano: l.vitalicia ? 'interna' : l.plano, ciclo: l.ciclo, estado: s.estado, limite_alunos: s.limite, limite_plano: l.limite_alunos, vencimento: l.vitalicia ? null : (l.plano === 'demo' ? L.diaISO(l.demo_ate) : L.diaISO(l.proximo_vencimento) || null), alunos_usados: alunos, computadores_professor: profs, vitalicia: !!l.vitalicia, link_mensal: l.vitalicia ? '' : LEM.linkPagamento(l, 'mensal'), link_anual: l.vitalicia ? '' : LEM.linkPagamento(l, 'anual') });
+      out.push({ id: l.id, sala: l.sala, chave: l.chave, plano: l.vitalicia ? 'interna' : l.plano, ciclo: l.ciclo, estado: s.estado, limite_alunos: s.limite, limite_plano: l.limite_alunos, vencimento: l.vitalicia ? null : (l.plano === 'demo' ? L.diaISO(l.demo_ate) : L.diaISO(l.proximo_vencimento) || null), alunos_usados: alunos, computadores_professor: profs, vitalicia: !!l.vitalicia, preco_mensal: L.valorDaLicenca(l, pr, 'mensal'), preco_anual: L.valorDaLicenca(l, pr, 'anual'), preco_travado_ate: l.preco_travado_ate ? L.diaISO(l.preco_travado_ate) : null, link_mensal: l.vitalicia ? '' : LEM.linkPagamento(l, 'mensal'), link_anual: l.vitalicia ? '' : LEM.linkPagamento(l, 'anual') });
     }
     res.json({ ok: true, cliente: { escola: cl.escola, responsavel: cl.responsavel, email: cl.email }, licencas: out, precos: await L.precos(), download: (process.env.SALA_PUBLIC_URL || 'https://api.f5novacursos.com.br') + '/api/sala/licenca/download' });
   } catch (e) { falha(res, e); }
