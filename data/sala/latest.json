@@ -1,15 +1,15 @@
 {
-  "versao": "0.9.87",
-  "sha256": "c41255eeb6c0f39539c7bdc280e6c3dcd976ac2edc2f2022441581ca3fc1c209",
-  "tamanho": 2687647,
+  "versao": "0.9.88",
+  "sha256": "a053f5f3b6f7a3b4948d2c0501cc77221fec2df6a1d60fa1a88a57f20fc76edc",
+  "tamanho": 2685339,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-17T16:20:06.707Z",
+  "publicadoEm": "2026-12-17T18:33:38.099Z",
   "novidades": [
     {
-      "versao": "0.9.87",
-      "titulo": "Linha do contador de alunos fica sempre numa linha só",
+      "versao": "0.9.88",
+      "titulo": "Botões de Desligar e Reiniciar com o nome certo",
       "itens": [
-        "O texto \"N aluno(s) encontrado(s)\" e \"Ações em\" não quebram mais em duas linhas quando há avisos de saída; os avisos ocupam só o espaço que sobra (até 3)."
+        "A confirmação de desligar/reiniciar os computadores agora tem o botão \"Desligar\" ou \"Reiniciar\" em vez de \"Remover\"."
       ]
     }
   ]
