@@ -225,8 +225,9 @@ router.get('/contas/:id/creditos', async (req,res)=>{
 router.post('/apify/executar', async (req,res)=>{
   try { const {nicho,cidade,estado,quantidade=20,conta_id,ignorar,filtros={}}=req.body; if(!nicho||!cidade||!estado)return res.status(400).json({error:'nicho, cidade e estado são obrigatórios'}); if(ignorar)filtros.ignorar=ignorar;
     const conta=await contaAtiva(conta_id); if(!conta)return res.status(400).json({error:'Nenhuma conta Apify ativa disponível'});
+    const termos=nicho.split(',').map(t=>t.trim()).filter(Boolean);
     const busca=(await db.query(`INSERT INTO leads_buscas (nicho,cidade,estado,quantidade,filtros,conta_id,status) VALUES ($1,$2,$3,$4,$5,$6,'executando') RETURNING *`,[nicho,cidade,estado,quantidade,JSON.stringify(filtros),conta.id])).rows[0];
-    const input={countryCode:'br',language:'pt-BR',locationQuery:`${cidade}, ${estado === 'PB' ? 'Paraíba' : estado}, Brazil`,maxCrawledPlacesPerSearch:Number(quantidade),searchStringsArray:[`${nicho} ${cidade} ${estado}`],skipClosedPlaces:false,...filtros};
+    const input={countryCode:'br',language:'pt-BR',locationQuery:`${cidade}, ${estado === 'PB' ? 'Paraíba' : estado}, Brazil`,maxCrawledPlacesPerSearch:Number(quantidade),searchStringsArray:termos.map(t=>`${t} ${cidade} ${estado}`),skipClosedPlaces:false,...filtros};
     const apify=await fetch(`https://api.apify.com/v2/acts/lukaskrivka~google-maps-with-contact-details/runs?token=${conta.api_token}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
     if(!apify.ok){const detail=await apify.text();await db.query("UPDATE leads_buscas SET status='erro',erro_msg=$1 WHERE id=$2",[detail,busca.id]);return res.status(502).json({error:'Erro ao iniciar Apify',detail});}
     const data=await apify.json(),runId=data.data?.id,datasetId=data.data?.defaultDatasetId;await db.query('UPDATE leads_buscas SET actor_run_id=$1,dataset_id=$2 WHERE id=$3',[runId,datasetId,busca.id]);await db.query('UPDATE leads_contas_apify SET ultima_uso=NOW() WHERE id=$1',[conta.id]);res.json({ok:true,busca_id:busca.id,run_id:runId,dataset_id:datasetId,conta:conta.nome});
