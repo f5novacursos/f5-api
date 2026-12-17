@@ -58,9 +58,12 @@ router.post('/comprar', async (req, res) => {
     if (!L.emailOk(email)) return res.status(400).json({ error: 'Digite um e-mail válido.' });
     if (!tel) return res.status(400).json({ error: 'Digite um WhatsApp válido, com DDD.' });
     if (b.aceite !== true) return res.status(400).json({ error: 'Para continuar, aceite receber os avisos de cobrança por e-mail e WhatsApp.' });
+    const documento = L.documentoValido(b.documento);
+    if (!documento) return res.status(400).json({ error: 'Digite um CPF ou CNPJ válido (usamos para a nota e o pagamento).' });
     if (!L.limitar('loja:' + req.ip, 12, 3600000) || !L.limitar('loja-em:' + email, 6, 3600000)) return res.status(429).json({ error: 'Muitas tentativas. Tente de novo daqui a pouco.' });
     let cliente = (await db.query('SELECT * FROM sala_clientes WHERE email = $1 ORDER BY id ASC LIMIT 1', [email])).rows[0];
-    if (!cliente) cliente = (await db.query(`INSERT INTO sala_clientes (escola, responsavel, email, telefone, origem, aceite_avisos) VALUES ($1,$2,$3,$4,'site',TRUE) RETURNING *`, [escola, resp, email, tel])).rows[0];
+    if (!cliente) cliente = (await db.query(`INSERT INTO sala_clientes (escola, responsavel, email, telefone, documento, origem, aceite_avisos) VALUES ($1,$2,$3,$4,$5,'site',TRUE) RETURNING *`, [escola, resp, email, tel, documento])).rows[0];
+    else if (!cliente.documento) await db.query('UPDATE sala_clientes SET documento = $1 WHERE id = $2', [documento, cliente.id]);
     res.json({ ok: true, url: await novaLicencaEPagamento(cliente, b.sala, cicloDe(b.ciclo)) });
   } catch (e) { falha(res, e); }
 });
@@ -88,6 +91,37 @@ router.post('/entrar', async (req, res) => {
     const cl = (await db.query('SELECT id FROM sala_clientes WHERE email = $1 ORDER BY id ASC LIMIT 1', [email])).rows[0];
     if (!cl) return res.status(400).json({ error: 'Cliente não encontrado.' });
     res.json({ ok: true, token: assinar({ c: cl.id, x: Date.now() + 8 * 3600000 }) });
+  } catch (e) { falha(res, e); }
+});
+
+// ---------- equipe: os professores da escola (só o RESPONSÁVEL logado cadastra e remove; remover só desativa) ----------
+router.get('/equipe', async (req, res) => {
+  try {
+    const cl = await clienteDoToken(req, res); if (!cl) return;
+    const { rows } = await db.query('SELECT id, nome, email, criado_em FROM sala_equipe WHERE cliente_id = $1 AND ativo = TRUE ORDER BY LOWER(nome)', [cl.id]);
+    res.json({ ok: true, responsavel: { nome: cl.responsavel || '', email: cl.email }, professores: rows });
+  } catch (e) { falha(res, e); }
+});
+router.post('/equipe', async (req, res) => {
+  try {
+    const cl = await clienteDoToken(req, res); if (!cl) return;
+    const b = req.body || {}; const nome = texto(b.nome, 120); const email = L.normalizarEmail(b.email);
+    if (nome.length < 2) return res.status(400).json({ error: 'Digite o nome do professor.' });
+    if (!L.emailOk(email)) return res.status(400).json({ error: 'Digite um e-mail válido para o professor.' });
+    const n = (await db.query('SELECT COUNT(*)::int AS n FROM sala_equipe WHERE cliente_id = $1 AND ativo = TRUE', [cl.id])).rows[0].n;
+    if (n >= 60) return res.status(400).json({ error: 'Limite de professores atingido. Fale com o suporte.' });
+    const ja = await db.query('SELECT 1 FROM sala_equipe WHERE cliente_id = $1 AND LOWER(email) = $2 AND ativo = TRUE', [cl.id, email]);
+    if (ja.rows.length) return res.status(409).json({ error: 'Este e-mail já está cadastrado como professor.' });
+    const r = await db.query('INSERT INTO sala_equipe (cliente_id, nome, email) VALUES ($1,$2,$3) RETURNING id, nome, email', [cl.id, nome, email]);
+    res.json({ ok: true, professor: r.rows[0] });
+  } catch (e) { falha(res, e); }
+});
+router.delete('/equipe/:id', async (req, res) => {
+  try {
+    const cl = await clienteDoToken(req, res); if (!cl) return;
+    const r = await db.query('UPDATE sala_equipe SET ativo = FALSE, removido_em = NOW() WHERE id = $1 AND cliente_id = $2 AND ativo = TRUE RETURNING id', [Number(req.params.id) || 0, cl.id]);
+    if (!r.rows.length) return res.status(404).json({ error: 'Professor não encontrado.' });
+    res.json({ ok: true });
   } catch (e) { falha(res, e); }
 });
 

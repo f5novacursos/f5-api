@@ -138,8 +138,11 @@ router.post('/demo/pedir', async (req, res) => {
   if (!L.emailOk(email)) return res.status(400).json({ error: 'Digite um e-mail válido.' });
   if (!telefone) return res.status(400).json({ error: 'Digite um WhatsApp válido, com DDD.' });
   if (b.aceite !== true) return res.status(400).json({ error: 'Para continuar, aceite receber avisos do F5 Sala por e-mail e WhatsApp.' });
+  const documento = b.documento ? L.documentoValido(b.documento) : '';
+  if (b.documento && !documento) return res.status(400).json({ error: 'O CPF ou CNPJ não parece válido. Confira os números ou deixe em branco.' });
+  if (await L.telefoneJaUsado(telefone, email)) return res.status(409).json({ error: 'Este WhatsApp já foi usado em outro teste. Fale com a gente pelo WhatsApp e liberamos para você.' });
   if (!limiteIp(req, 'demo', 8) || !L.limitar('demo-em:' + email, 3, 3600000)) return res.status(429).json({ error: 'Muitos pedidos. Tente de novo daqui a pouco.' });
-  const codigo = await L.criarCodigo(email, 'demo', { escola, responsavel, telefone, site: texto(b.site, 200), instagram: texto(b.instagram, 200) });
+  const codigo = await L.criarCodigo(email, 'demo', { escola, responsavel, telefone, documento, site: texto(b.site, 200), instagram: texto(b.instagram, 200) });
   const ok = await L.enviarEmail({
     to: email, subject: 'Seu código para testar o F5 Sala',
     html: L.caixaEmail(`Olá, ${L.escapar(responsavel.split(' ')[0])}!`, `<p>Use o código abaixo para liberar a demonstração do F5 Sala:</p><p style="font-size:34px;letter-spacing:6px;font-weight:700;margin:14px 0">${codigo}</p><p>Vale por 15 minutos. Se você não pediu, ignore este e-mail.</p>`),
@@ -157,8 +160,8 @@ async function liberarDemo(d, email) {
   if (ex.rows.length) chave = ex.rows[0].chave;
   else {
     const cl = await db.query(
-      `INSERT INTO sala_clientes (escola, responsavel, email, telefone, site, instagram, origem, aceite_avisos) VALUES ($1,$2,$3,$4,$5,$6,'site',TRUE) RETURNING id`,
-      [texto(d.escola, 160), texto(d.responsavel, 160), email, d.telefone || null, texto(d.site, 200) || null, texto(d.instagram, 200) || null]);
+      `INSERT INTO sala_clientes (escola, responsavel, email, telefone, documento, site, instagram, origem, aceite_avisos) VALUES ($1,$2,$3,$4,$5,$6,$7,'site',TRUE) RETURNING id`,
+      [texto(d.escola, 160), texto(d.responsavel, 160), email, d.telefone || null, d.documento || null, texto(d.site, 200) || null, texto(d.instagram, 200) || null]);
     chave = novaChave();
     await db.query(
       `INSERT INTO sala_licencas (cliente_id, chave, token_pagamento, sala, plano, ciclo, valor, limite_alunos, max_maquinas, status, demo_ate)
@@ -179,6 +182,19 @@ router.post('/demo/confirmar', async (req, res) => {
   res.json({ ok: true, chave: r.chave, download: r.download });
 });
 
+// POST /api/sala/licenca/equipe { chave, maquina: { hash } } → os professores cadastrados pela escola (só nomes). Só o computador de professor ativado da licença pode pedir.
+router.post('/equipe', async (req, res) => {
+  if (!limiteIp(req, 'equipe', 120)) return res.status(429).json({ error: 'Muitas tentativas.' });
+  const b = req.body || {}; const m = b.maquina || {};
+  if (!hashOk(m.hash)) return res.status(400).json({ error: 'Não consegui identificar este computador.' });
+  const a = await achar(b.chave);
+  if (!a) return res.status(404).json({ error: 'Chave não encontrada.', codigo: 'chave_invalida' });
+  const ok = await db.query(`SELECT 1 FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'professor' AND hash = $2 AND ativa = TRUE LIMIT 1`, [a.lic.id, m.hash]);
+  if (!ok.rows.length) return res.status(403).json({ error: 'Este computador não está ativado nesta licença.', codigo: 'maquina_nao_ativada' });
+  const { rows } = await db.query('SELECT id, nome FROM sala_equipe WHERE cliente_id = $1 AND ativo = TRUE ORDER BY LOWER(nome)', [a.lic.cliente_id]);
+  res.json({ ok: true, escola: a.cliente.escola, responsavel: a.cliente.responsavel || '', professores: rows });
+});
+
 // GET /api/sala/licenca/google-config → { client_id } (o site usa para mostrar o botão "Continuar com o Google")
 router.get('/google-config', (req, res) => { res.json({ client_id: require('../lib/salaGoogle').CLIENT_ID }); });
 
@@ -193,8 +209,11 @@ router.post('/demo/google', async (req, res) => {
   if (!escola || !responsavel) return res.status(400).json({ error: 'Informe o nome da escola e o seu nome.' });
   if (!telefone) return res.status(400).json({ error: 'Digite um WhatsApp válido, com DDD.' });
   if (b.aceite !== true) return res.status(400).json({ error: 'Para continuar, aceite receber avisos do F5 Sala por e-mail e WhatsApp.' });
+  const documento = b.documento ? L.documentoValido(b.documento) : '';
+  if (b.documento && !documento) return res.status(400).json({ error: 'O CPF ou CNPJ não parece válido. Confira os números ou deixe em branco.' });
+  if (await L.telefoneJaUsado(telefone, g.email)) return res.status(409).json({ error: 'Este WhatsApp já foi usado em outro teste. Fale com a gente pelo WhatsApp e liberamos para você.' });
   if (!L.limitar('demo-em:' + g.email, 6, 3600000)) return res.status(429).json({ error: 'Muitos pedidos. Tente de novo daqui a pouco.' });
-  const r = await liberarDemo({ escola, responsavel, telefone, site: texto(b.site, 200), instagram: texto(b.instagram, 200) }, g.email);
+  const r = await liberarDemo({ escola, responsavel, telefone, documento, site: texto(b.site, 200), instagram: texto(b.instagram, 200) }, g.email);
   res.json({ ok: true, chave: r.chave, download: r.download });
 });
 
