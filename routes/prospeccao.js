@@ -121,7 +121,21 @@ router.patch('/leads/:id', async (req,res) => {
 
 // Listas dos filtros: uma entrada por nome "sem acento" ("Joao Pessoa" e "João Pessoa" viram uma só; fica a grafia mais usada)
 router.get('/leads/cidades', async (req,res)=>{try{const k=semAcentoSql('cidade');const r=await db.query(`SELECT cidade FROM (SELECT DISTINCT ON (k) cidade, k FROM (SELECT cidade, ${k} AS k, COUNT(*) AS n FROM leads_empresas WHERE cidade IS NOT NULL AND cidade <> '' GROUP BY cidade) g ORDER BY k, n DESC) t ORDER BY k`);res.json(r.rows.map(x=>x.cidade))}catch(e){res.status(500).json({error:e.message})}});
-router.get('/leads/nichos', async (req,res)=>{try{const k=semAcentoSql('nicho');const r=await db.query(`SELECT nicho FROM (SELECT DISTINCT ON (k) nicho, k FROM (SELECT nicho, ${k} AS k, COUNT(*) AS n FROM leads_buscas WHERE nicho IS NOT NULL AND nicho <> '' GROUP BY nicho) g ORDER BY k, n DESC) t ORDER BY k`);res.json(r.rows.map(x=>x.nicho))}catch(e){res.status(500).json({error:e.message})}});
+// Nichos p/ a busca por categoria (autocompletar): os mais usados (mais buscados) vêm primeiro
+router.get('/leads/nichos', async (req,res)=>{
+  try {
+    const k=semAcentoSql('nicho');
+    const r=await db.query(`
+      SELECT nicho, total FROM (
+        SELECT DISTINCT ON (k) nicho, k,
+               SUM(n) OVER (PARTITION BY k)::int AS total
+        FROM (SELECT nicho, ${k} AS k, COUNT(*) AS n FROM leads_buscas WHERE nicho IS NOT NULL AND nicho <> '' GROUP BY nicho) g
+        ORDER BY k, n DESC
+      ) t
+      ORDER BY total DESC, nicho ASC`);
+    res.json(r.rows);
+  } catch(e){ res.status(500).json({error:e.message}); }
+});
 // ── Duplicados que já estão no banco ───────────────────────────────────────────
 // Grupo = leads com o mesmo DDD + 8 últimos dígitos. Fica UM (o que já recebeu mensagem; se nenhum, o mais antigo);
 // os outros viram status 'duplicado': somem da lista e nunca recebem mensagem. NADA é apagado (dá para voltar o status).
