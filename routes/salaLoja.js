@@ -91,6 +91,18 @@ router.post('/entrar', async (req, res) => {
   } catch (e) { falha(res, e); }
 });
 
+// Entrar na Área do cliente com o Google (e-mail já verificado pelo Google; só entra quem já é cliente cadastrado)
+router.post('/entrar-google', async (req, res) => {
+  try {
+    if (!L.limitar('cli-g:' + req.ip, 20, 3600000)) return res.status(429).json({ error: 'Muitas tentativas.' });
+    const g = await require('../lib/salaGoogle').verificar((req.body || {}).credential);
+    if (!g) return res.status(400).json({ error: 'Não consegui confirmar a sua conta Google. Tente de novo ou use o código por e-mail.' });
+    const cl = (await db.query('SELECT id FROM sala_clientes WHERE email = $1 ORDER BY id ASC LIMIT 1', [g.email])).rows[0];
+    if (!cl) return res.status(404).json({ error: 'Não achei cadastro com este e-mail Google. Use o mesmo e-mail com que pediu o teste ou comprou.' });
+    res.json({ ok: true, token: assinar({ c: cl.id, x: Date.now() + 8 * 3600000 }) });
+  } catch (e) { falha(res, e); }
+});
+
 router.get('/conta', async (req, res) => {
   try {
     const cl = await clienteDoToken(req, res); if (!cl) return;

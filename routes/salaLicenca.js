@@ -150,13 +150,8 @@ router.post('/demo/pedir', async (req, res) => {
 });
 
 // POST /api/sala/licenca/demo/confirmar { email, codigo }  → cria escola + chave de demonstração e manda por e-mail
-router.post('/demo/confirmar', async (req, res) => {
-  const b = req.body || {}; const email = L.normalizarEmail(b.email);
-  if (!limiteIp(req, 'demo-c', 15)) return res.status(429).json({ error: 'Muitas tentativas.' });
-  const c = await L.conferirCodigo(email, 'demo', b.codigo);
-  if (!c.ok) return res.status(400).json({ error: c.erro });
-  const d = c.dados || {};
-  // já existe cadastro com este e-mail? então devolve a MESMA chave (não cria outra demonstração)
+// cria a escola + chave de demonstração (ou devolve a MESMA chave se o e-mail já tem cadastro) e manda o e-mail
+async function liberarDemo(d, email) {
   const ex = await db.query(`SELECT l.* FROM sala_licencas l JOIN sala_clientes c ON c.id = l.cliente_id WHERE c.email = $1 ORDER BY l.id ASC LIMIT 1`, [email]);
   let chave;
   if (ex.rows.length) chave = ex.rows[0].chave;
@@ -172,7 +167,35 @@ router.post('/demo/confirmar', async (req, res) => {
   }
   const download = (process.env.SALA_PUBLIC_URL || 'https://api.f5novacursos.com.br') + '/api/sala/licenca/download';
   await require('../lib/salaEmails').entrega({ cliente: { escola: texto(d.escola, 160), email, responsavel: texto(d.responsavel, 160) }, lic: { chave, sala: 'Demonstração' }, demo: true });
-  res.json({ ok: true, chave, download });
+  return { chave, download };
+}
+
+router.post('/demo/confirmar', async (req, res) => {
+  const b = req.body || {}; const email = L.normalizarEmail(b.email);
+  if (!limiteIp(req, 'demo-c', 15)) return res.status(429).json({ error: 'Muitas tentativas.' });
+  const c = await L.conferirCodigo(email, 'demo', b.codigo);
+  if (!c.ok) return res.status(400).json({ error: c.erro });
+  const r = await liberarDemo(c.dados || {}, email);
+  res.json({ ok: true, chave: r.chave, download: r.download });
+});
+
+// GET /api/sala/licenca/google-config → { client_id } (o site usa para mostrar o botão "Continuar com o Google")
+router.get('/google-config', (req, res) => { res.json({ client_id: require('../lib/salaGoogle').CLIENT_ID }); });
+
+// POST /api/sala/licenca/demo/google { credential, escola, telefone, aceite, responsavel? }
+// Com o Google o e-mail já vem verificado: não precisa do código por e-mail. Só falta a escola e o WhatsApp.
+router.post('/demo/google', async (req, res) => {
+  const b = req.body || {};
+  if (!limiteIp(req, 'demo-g', 10)) return res.status(429).json({ error: 'Muitas tentativas. Tente de novo daqui a pouco.' });
+  const g = await require('../lib/salaGoogle').verificar(b.credential);
+  if (!g) return res.status(400).json({ error: 'Não consegui confirmar a sua conta Google. Tente de novo ou use o código por e-mail.' });
+  const escola = texto(b.escola, 160); const responsavel = texto(b.responsavel, 160) || texto(g.nome, 160); const telefone = L.telefoneBR(b.telefone);
+  if (!escola || !responsavel) return res.status(400).json({ error: 'Informe o nome da escola e o seu nome.' });
+  if (!telefone) return res.status(400).json({ error: 'Digite um WhatsApp válido, com DDD.' });
+  if (b.aceite !== true) return res.status(400).json({ error: 'Para continuar, aceite receber avisos do F5 Sala por e-mail e WhatsApp.' });
+  if (!L.limitar('demo-em:' + g.email, 6, 3600000)) return res.status(429).json({ error: 'Muitos pedidos. Tente de novo daqui a pouco.' });
+  const r = await liberarDemo({ escola, responsavel, telefone, site: texto(b.site, 200), instagram: texto(b.instagram, 200) }, g.email);
+  res.json({ ok: true, chave: r.chave, download: r.download });
 });
 
 // GET /api/sala/licenca/download → leva para o instalador (endereço configurado em admin → F5 Sala → Configurações)
