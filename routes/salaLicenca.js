@@ -90,6 +90,38 @@ router.post('/recibo', async (req, res) => {
   res.json({ ok: true, ...(await L.recibo(lic, cliente, { alunos_usados: usados })) });
 });
 
+// Gerenciar professores DE DENTRO do programa: o computador ativado pede um código ao e-mail do responsável; com o código, recebe um acesso de 30 min
+// POST /equipe/pedir { chave, maquina:{hash} }   POST /equipe/entrar { chave, maquina:{hash}, codigo } → { token } (usado em /api/sala/loja/equipe)
+async function maquinaDoProfessor(req, res) {
+  const b = req.body || {}; const m = b.maquina || {};
+  if (!limiteIp(req, 'equipe-g', 30)) { res.status(429).json({ error: 'Muitos pedidos. Tente de novo daqui a pouco.' }); return null; }
+  if (!hashOk(m.hash)) { res.status(400).json({ error: 'Não consegui identificar este computador.' }); return null; }
+  const a = await achar(b.chave);
+  if (!a) { res.status(404).json({ error: 'Chave não encontrada.' }); return null; }
+  const ok = await db.query(`SELECT 1 FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'professor' AND hash = $2 AND ativa = TRUE LIMIT 1`, [a.lic.id, m.hash]);
+  if (!ok.rows.length) { res.status(403).json({ error: 'Este computador não está ativado nesta licença.' }); return null; }
+  return a;
+}
+router.post('/equipe/pedir', async (req, res) => {
+  const a = await maquinaDoProfessor(req, res); if (!a) return;
+  const email = L.normalizarEmail(a.cliente.email);
+  if (!L.limitar('equipe-em:' + email, 5, 3600000)) return res.status(429).json({ error: 'Muitos pedidos de código. Tente de novo daqui a pouco.' });
+  const codigo = await L.criarCodigo(email, 'equipe');
+  const ok = await L.enviarEmail({
+    to: email, subject: 'Código para gerenciar os professores do F5 Sala',
+    html: L.caixaEmail('Gerenciar professores', `<p>Alguém abriu o cadastro de professores da escola <b>${L.escapar(a.cliente.escola)}</b> no F5 Sala. Se foi você, informe este código:</p><p style="font-size:34px;letter-spacing:6px;font-weight:700;margin:14px 0">${codigo}</p><p>Vale por 15 minutos. Se não foi você, ignore este e-mail.</p>`),
+    text: `Código para gerenciar os professores do F5 Sala: ${codigo}. Vale por 15 minutos.`,
+  });
+  if (!ok) return res.status(502).json({ error: 'Não consegui enviar o e-mail agora. Tente de novo em instantes.' });
+  res.json({ ok: true, email: L.mascararEmail(email), minutos: 15 });
+});
+router.post('/equipe/entrar', async (req, res) => {
+  const a = await maquinaDoProfessor(req, res); if (!a) return;
+  const c = await L.conferirCodigo(L.normalizarEmail(a.cliente.email), 'equipe', (req.body || {}).codigo);
+  if (!c.ok) return res.status(400).json({ error: c.erro });
+  res.json({ ok: true, token: require('./salaLoja').assinarToken({ c: a.lic.cliente_id, x: Date.now() + 30 * 60000 }) });
+});
+
 // POST /api/sala/licenca/mover/pedir { chave } → manda um código para o e-mail do RESPONSÁVEL da escola
 router.post('/mover/pedir', async (req, res) => {
   const a = await achar((req.body || {}).chave);

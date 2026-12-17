@@ -159,4 +159,5 @@ router.post('/nova-sala', async (req, res) => {
   } catch (e) { falha(res, e); }
 });
 
+router.assinarToken = assinar; // usado pela rota que deixa o responsável gerenciar professores de dentro do programa
 module.exports = router;
