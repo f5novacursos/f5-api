@@ -1,15 +1,18 @@
 {
-  "versao": "0.9.88",
-  "sha256": "a053f5f3b6f7a3b4948d2c0501cc77221fec2df6a1d60fa1a88a57f20fc76edc",
-  "tamanho": 2685339,
+  "versao": "0.9.89",
+  "sha256": "f00a9611fcc25e69e524e74ffc8675144e05377e44e839c955ad38bd3c255b9b",
+  "tamanho": 2693362,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-17T18:33:38.099Z",
+  "publicadoEm": "2026-12-17T18:38:24.581Z",
   "novidades": [
     {
-      "versao": "0.9.88",
-      "titulo": "Botões de Desligar e Reiniciar com o nome certo",
+      "versao": "0.9.89",
+      "titulo": "Histórico de provas: nenhuma prova se perde e dá para repetir",
       "itens": [
-        "A confirmação de desligar/reiniciar os computadores agora tem o botão \"Desligar\" ou \"Reiniciar\" em vez de \"Remover\"."
+        "Em Provas, no fim da página, o novo \"Histórico de provas\" guarda toda prova enviada, organizada por mês e por dia, com as notas e as respostas de cada aluno.",
+        "\"Aplicar de novo\" reabre a mesma prova (mesmas questões e gabarito) para você enviar à turma outra vez, sem perder as notas da aplicação anterior.",
+        "Cada prova tem \"Ver notas\", \"Exportar notas\" e \"Arquivar\". As arquivadas ficam em \"Arquivadas\" e podem ser restauradas.",
+        "Enviar de novo ou montar outra prova não apaga mais os resultados da anterior."
       ]
     }
   ]
