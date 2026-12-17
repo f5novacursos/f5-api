@@ -74,6 +74,28 @@ router.put('/clientes/:id', wrap(async (req, res) => {
   res.json(r.rows[0]);
 }));
 
+// Excluir escola de vez: apaga a escola, as chaves dela, os computadores, pagamentos, equipe e chamados.
+// Não tem volta (sem Lixeira aqui). Serve para apagar um teste/cadastro de verdade (ex.: depois de um teste de compra).
+router.delete('/clientes/:id', wrap(async (req, res) => {
+  const id = num(req.params.id);
+  const cl = (await db.query(`SELECT * FROM sala_clientes WHERE id = $1`, [id])).rows[0];
+  if (!cl) return res.status(404).json({ error: 'Cliente não encontrado.' });
+  const licIds = (await db.query(`SELECT id FROM sala_licencas WHERE cliente_id = $1`, [id])).rows.map((r) => r.id);
+  if (licIds.length) {
+    const chIds = (await db.query(`SELECT id FROM sala_chamados WHERE licenca_id = ANY($1)`, [licIds])).rows.map((r) => r.id);
+    if (chIds.length) await db.query(`DELETE FROM sala_chamados_msgs WHERE chamado_id = ANY($1)`, [chIds]);
+    await db.query(`DELETE FROM sala_chamados WHERE licenca_id = ANY($1)`, [licIds]);
+    await db.query(`DELETE FROM sala_avisos WHERE licenca_id = ANY($1)`, [licIds]);
+    await db.query(`DELETE FROM sala_pagamentos WHERE licenca_id = ANY($1)`, [licIds]);
+    await db.query(`DELETE FROM sala_professores WHERE licenca_id = ANY($1)`, [licIds]);
+    await db.query(`DELETE FROM sala_maquinas WHERE licenca_id = ANY($1)`, [licIds]);
+    await db.query(`DELETE FROM sala_licencas WHERE id = ANY($1)`, [licIds]);
+  }
+  await db.query(`DELETE FROM sala_equipe WHERE cliente_id = $1`, [id]);
+  await db.query(`DELETE FROM sala_clientes WHERE id = $1`, [id]);
+  res.json({ ok: true, escola: cl.escola, chaves_removidas: licIds.length });
+}));
+
 // ---------- licenças (chaves) ----------
 router.post('/licencas', wrap(async (req, res) => {
   const b = req.body || {}; const clienteId = num(b.cliente_id);
