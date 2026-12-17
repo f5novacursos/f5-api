@@ -1,17 +1,15 @@
 {
-  "versao": "0.9.85",
-  "sha256": "d15d75b8ec64f4c54493bc9f28b0ce380b982b2e46669c33bacc845a3da1a6b2",
-  "tamanho": 2686403,
+  "versao": "0.9.86",
+  "sha256": "5f1c48325da7a349e86ee97004eb8d1fe898411e0df21cd78b7777c2dae5ab04",
+  "tamanho": 2687280,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-17T13:58:17.046Z",
+  "publicadoEm": "2026-12-17T15:55:24.027Z",
   "novidades": [
     {
-      "versao": "0.9.85",
-      "titulo": "Espelhamento mais rápido, botão Parar sempre visível e papel de parede de um aluno só",
+      "versao": "0.9.86",
+      "titulo": "Avisos de entrada e saída não mexem mais nos cartões",
       "itens": [
-        "A faixa vermelha com o botão \"Parar\" do espelhamento não some mais: o painel só sai da frente depois que ela aparece, e se ela sumir por qualquer motivo volta sozinha em um segundo e meio. A faixa da gravação agora é outra, separada (antes uma apagava a outra).",
-        "O primeiro espelhamento do dia ficou mais rápido: o programa prepara a captura da tela logo ao abrir e liga todos os alunos ao mesmo tempo. Se algum aluno não começar a ver em 7 segundos, o programa tenta de novo sozinho (não precisa mais parar e espelhar de novo).",
-        "Botão direito no aluno → \"Pôr o papel de parede da escola\": troca o papel de parede só daquele aluno (ou dos alunos selecionados), com a última imagem que você usou. Também dá para escolher outra imagem ou devolver o papel original dele."
+        "Os avisos \"saiu da sala\" agora ficam menores e na mesma linha de \"N aluno(s) encontrado(s)... Ações em\", sem empurrar os cartões dos alunos para baixo."
       ]
     }
   ]
