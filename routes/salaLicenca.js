@@ -75,17 +75,24 @@ router.post('/recibo', async (req, res) => {
   // computadores de aluno vistos (só o identificador técnico, sem nome de pessoa).
   // A VAGA É FIXA por licença: um computador novo só entra se ainda sobrar vaga (limite_alunos). Isso trava
   // o truque de levar o mesmo notebook pra outra sala/escola pra "estrear" computadores que não são daquela licença.
-  // Uma vaga só esvazia se o admin desativar a máquina (ex: computador foi trocado/vendido) — formatar não libera,
-  // porque o identificador é da placa-mãe (ver maquina-id.js), não muda ao formatar.
+  // Mas computador trocado/vendido NÃO deve exigir a escola ir desativando máquina por máquina no admin: se a vaga
+  // acabou e existe um computador cadastrado que já ficou RETIRO_DIAS sem aparecer, ele solta a vaga sozinho e deixa
+  // o novo entrar (escola que usa normal nunca fica tanto tempo sem ligar um PC; quem está abusando com 2 salas
+  // ativas ao mesmo tempo não tem computador "esquecido" pra soltar, e cai no limite de verdade).
+  const RETIRO_DIAS = 45;
   const sit = L.situacao(lic);
   const limite = sit.limite > 0 ? sit.limite : 0;
   const alunos = (Array.isArray(b.alunos) ? b.alunos : []).filter(hashOk).slice(0, 300);
   let vagas = limite - (await db.query(`SELECT COUNT(*)::int AS n FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'aluno' AND ativa = TRUE`, [lic.id])).rows[0].n;
-  let recusados = 0;
+  let recusados = 0, retirados = 0;
   for (const h of alunos) {
     const ja = await db.query(`SELECT id, ativa FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'aluno' AND hash = $2 LIMIT 1`, [lic.id, h]);
     if (ja.rows.length) { if (ja.rows[0].ativa) await db.query(`UPDATE sala_maquinas SET ultimo_visto = NOW() WHERE id = $1`, [ja.rows[0].id]); else recusados++; continue; }
-    if (vagas <= 0) { recusados++; continue; }
+    if (vagas <= 0) {
+      const parado = await db.query(`SELECT id FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'aluno' AND ativa = TRUE AND ultimo_visto < $2 ORDER BY ultimo_visto ASC LIMIT 1`, [lic.id, new Date(Date.now() - RETIRO_DIAS * L.DIA)]);
+      if (parado.rows.length) { await db.query(`UPDATE sala_maquinas SET ativa = FALSE, desativada_em = NOW(), desativada_motivo = 'parado' WHERE id = $1`, [parado.rows[0].id]); vagas++; retirados++; }
+      else { recusados++; continue; }
+    }
     await db.query(`INSERT INTO sala_maquinas (licenca_id, tipo, hash) VALUES ($1,'aluno',$2)`, [lic.id, h]);
     vagas--;
   }
