@@ -1,16 +1,16 @@
 {
-  "versao": "1.0.1",
-  "sha256": "9df280817d0dae38f9910c968c7889dae9869c76f0457ae0f8854801c540e5a9",
-  "tamanho": 3201682,
+  "versao": "1.0.2",
+  "sha256": "5e1d89fa9b6d7bf1fa5c551b92f092155b9b91578bad08121465a4f3ecffd577",
+  "tamanho": 2719665,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-18T01:13:06.392Z",
+  "publicadoEm": "2026-12-18T11:34:46.748Z",
   "novidades": [
     {
-      "versao": "1.0.1",
-      "titulo": "Tela Alunos agora tem duas abas: Sala ativa e Afastados",
+      "versao": "1.0.2",
+      "titulo": "Linha de cima dos alunos numa linha só e botão Auto consertado",
       "itens": [
-        "Computador que desconectou (desligou, foi pra outra sala, perdeu a rede) não fica mais misturado com os ligados. Agora ele vai sozinho pra aba \"Afastados\".",
-        "A tela principal (Sala ativa) mostra só quem está ligado AGORA — sem cartão escuro atrapalhando quando você troca de sala com o notebook."
+        "As abas Sala ativa / Afastados, o número de alunos encontrados e os avisos de quem saiu agora ficam todos na mesma linha, sem quebrar. Se tiver muitos avisos, os últimos somem suavemente no fim da linha.",
+        "O botão \"⊞ Auto\" (embaixo) voltou a funcionar: as telas dos alunos se ajustam ao espaço da sala, em ordem e no maior tamanho em que todos cabem sem rolar. Ele se reajusta sozinho quando um aluno entra ou sai."
       ]
     }
   ]
