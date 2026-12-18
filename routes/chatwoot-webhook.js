@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 
 const CHATWOOT_URL = 'https://chat.f5novacursos.com.br';
-const CHATWOOT_TOKEN = '873b5TyRgZMfkZXpphxZgH4z';
+// O token fica só na variável CHATWOOT_TOKEN do Coolify, nunca no código (o repositório é público).
+const CHATWOOT_TOKEN = process.env.CHATWOOT_TOKEN;
 const CHATWOOT_ACCOUNT = 1;
 
 // POST /webhook/chatwoot
@@ -10,6 +11,11 @@ const CHATWOOT_ACCOUNT = 1;
 // Usa evento conversation_updated pois conversation_label_created não existe nesta versão.
 router.post('/', async (req, res) => {
   try {
+    if (!CHATWOOT_TOKEN) {
+      console.error('[chatwoot-webhook] CHATWOOT_TOKEN não configurado no servidor; evento ignorado');
+      return res.sendStatus(200);
+    }
+
     const { event, conversation } = req.body;
 
     // Só nos interessa conversation_updated com label humano_ativo na conversa
