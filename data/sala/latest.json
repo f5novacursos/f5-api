@@ -1,22 +1,16 @@
 {
-  "versao": "1.0.0",
-  "sha256": "1f6e15a0299ac6e45cfd986b2040f0945a8772835c20174f2fad97feb876efd9",
-  "tamanho": 3202399,
+  "versao": "1.0.1",
+  "sha256": "9df280817d0dae38f9910c968c7889dae9869c76f0457ae0f8854801c540e5a9",
+  "tamanho": 3201682,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-18T01:06:21.473Z",
+  "publicadoEm": "2026-12-18T01:13:06.392Z",
   "novidades": [
     {
-      "versao": "1.0.0",
-      "titulo": "F5 Sala 1.0: mais segurança na sala e atualizações mais simples",
+      "versao": "1.0.1",
+      "titulo": "Tela Alunos agora tem duas abas: Sala ativa e Afastados",
       "itens": [
-        "Os computadores dos alunos só obedecem ao SEU computador de professor. Se alguém tentar se passar pelo professor na mesma rede, o aluno não aceita.",
-        "Trocou o computador do professor? No computador do aluno, clique no ícone do F5 Sala perto do relógio e em \"Aceitar o novo professor desta sala\". Ele pede a senha de instalação.",
-        "Recursos novos do ajudante (manutenção, data e hora, desinstalar programas) agora chegam pelo botão Atualizar, sem instalar de novo nos alunos.",
-        "O F5 Sala agora é um sistema da F5 Soluções Digitais. A licença, o suporte e os seus dados continuam iguais.",
-        "Cada chave agora tem vaga fixa de computador de aluno (até o limite do plano). Quando falta vaga, aparece um aviso na barra de cima e na tela de licença — e computadores que pararam de aparecer por 45 dias (quebrou, foi trocado) saem sozinhos pra abrir espaço. Na tela de licença dá pra ver quais estão \"afastados\" e em quantos dias cada um sai.",
-        "Ativação \"Já sou cliente\" dentro do programa: digite e-mail e código recebido, escolha a sala e o F5 Sala ativa sozinho, sem precisar da chave digitada na mão.",
-        "Nova aba \"Professores\" dentro de Licença e plano, pra ver quem a escola já cadastrou.",
-        "O professor agora escolhe o nome na lista que a escola cadastrou (quem for removido de lá não consegue mais entrar com aquele nome)."
+        "Computador que desconectou (desligou, foi pra outra sala, perdeu a rede) não fica mais misturado com os ligados. Agora ele vai sozinho pra aba \"Afastados\".",
+        "A tela principal (Sala ativa) mostra só quem está ligado AGORA — sem cartão escuro atrapalhando quando você troca de sala com o notebook."
       ]
     }
   ]
