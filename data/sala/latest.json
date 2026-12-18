@@ -1,17 +1,22 @@
 {
-  "versao": "0.9.90",
-  "sha256": "a46a2acf973bec02190d07cf98bec046c136f8636aad409f6e2eede756088d95",
-  "tamanho": 2698285,
+  "versao": "1.0.0",
+  "sha256": "1f6e15a0299ac6e45cfd986b2040f0945a8772835c20174f2fad97feb876efd9",
+  "tamanho": 3202399,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-17T18:44:14.972Z",
+  "publicadoEm": "2026-12-18T01:06:21.473Z",
   "novidades": [
     {
-      "versao": "0.9.90",
-      "titulo": "Histórico das turmas organizado por mês e por dia",
+      "versao": "1.0.0",
+      "titulo": "F5 Sala 1.0: mais segurança na sala e atualizações mais simples",
       "itens": [
-        "Em Turmas → Diário e frequência, \"Aulas dadas\" agora mostra todas as aulas (antes só as 20 últimas), separadas por mês e por dia, com o mês atual aberto.",
-        "Novo filtro por turma e, em cada aula, o horário, o título, os computadores e quantos alunos estiveram presentes.",
-        "Cada aula pode ser arquivada (botão \"Arquivar\") e restaurada em \"Arquivadas\". Arquivar só esconde da lista: o diário e a frequência da turma continuam completos."
+        "Os computadores dos alunos só obedecem ao SEU computador de professor. Se alguém tentar se passar pelo professor na mesma rede, o aluno não aceita.",
+        "Trocou o computador do professor? No computador do aluno, clique no ícone do F5 Sala perto do relógio e em \"Aceitar o novo professor desta sala\". Ele pede a senha de instalação.",
+        "Recursos novos do ajudante (manutenção, data e hora, desinstalar programas) agora chegam pelo botão Atualizar, sem instalar de novo nos alunos.",
+        "O F5 Sala agora é um sistema da F5 Soluções Digitais. A licença, o suporte e os seus dados continuam iguais.",
+        "Cada chave agora tem vaga fixa de computador de aluno (até o limite do plano). Quando falta vaga, aparece um aviso na barra de cima e na tela de licença — e computadores que pararam de aparecer por 45 dias (quebrou, foi trocado) saem sozinhos pra abrir espaço. Na tela de licença dá pra ver quais estão \"afastados\" e em quantos dias cada um sai.",
+        "Ativação \"Já sou cliente\" dentro do programa: digite e-mail e código recebido, escolha a sala e o F5 Sala ativa sozinho, sem precisar da chave digitada na mão.",
+        "Nova aba \"Professores\" dentro de Licença e plano, pra ver quem a escola já cadastrou.",
+        "O professor agora escolhe o nome na lista que a escola cadastrou (quem for removido de lá não consegue mais entrar com aquele nome)."
       ]
     }
   ]
