@@ -107,6 +107,25 @@ router.post('/recibo', async (req, res) => {
   res.json({ ok: true, ...(await L.recibo(lic, cliente, { alunos_usados: usados, excedeu, recusados })) });
 });
 
+// Só MOSTRA os computadores de aluno afastados (pararam de aparecer) e em quantos dias cada um sai sozinho da sala.
+// Não existe rota pra forçar a saída na hora: é de propósito — só o tempo (RETIRO_DIAS, no /recibo) libera a vaga.
+// GET /maquinas/afastados?chave=...&hash=...
+router.get('/maquinas/afastados', async (req, res) => {
+  if (!limiteIp(req, 'afastados', 60)) return res.status(429).json({ error: 'Muitas consultas.' });
+  const chave = String(req.query.chave || ''), hash = String(req.query.hash || '');
+  if (!hashOk(hash)) return res.status(400).json({ error: 'Computador não identificado.' });
+  const a = await achar(chave);
+  if (!a) return res.status(404).json({ error: 'Chave não encontrada.', codigo: 'chave_invalida' });
+  const { lic } = a;
+  const mq = await db.query(`SELECT id FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'professor' AND hash = $2 AND ativa = TRUE LIMIT 1`, [lic.id, hash]);
+  if (!mq.rows.length) return res.status(403).json({ error: 'Este computador não está ativado nessa chave.', codigo: 'maquina_desativada' });
+  const RETIRO_DIAS = 45;
+  const r = await db.query(`SELECT ultimo_visto FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'aluno' AND ativa = TRUE AND ultimo_visto < NOW() - INTERVAL '2 days' ORDER BY ultimo_visto ASC`, [lic.id]);
+  const agora = Date.now();
+  const lista = r.rows.map((x) => { const paradoDias = Math.floor((agora - new Date(x.ultimo_visto).getTime()) / L.DIA); return { parado_dias: paradoDias, sai_em_dias: Math.max(0, RETIRO_DIAS - paradoDias) }; });
+  res.json({ ok: true, retiro_dias: RETIRO_DIAS, afastados: lista });
+});
+
 // Gerenciar professores DE DENTRO do programa: o computador ativado pede um código ao e-mail do responsável; com o código, recebe um acesso de 30 min
 // POST /equipe/pedir { chave, maquina:{hash} }   POST /equipe/entrar { chave, maquina:{hash}, codigo } → { token } (usado em /api/sala/loja/equipe)
 async function maquinaDoProfessor(req, res) {
