@@ -72,22 +72,32 @@ router.post('/recibo', async (req, res) => {
   if (!mq.rows.length || !mq.rows[0].ativa) return res.status(403).json({ error: 'Esta licença foi movida para outro computador.', codigo: 'maquina_desativada' });
   await db.query(`UPDATE sala_maquinas SET ultimo_visto = NOW(), versao = $1 WHERE id = $2`, [texto(m.versao, 20), mq.rows[0].id]);
 
-  // computadores de aluno vistos (só o identificador técnico, sem nome de pessoa)
+  // computadores de aluno vistos (só o identificador técnico, sem nome de pessoa).
+  // A VAGA É FIXA por licença: um computador novo só entra se ainda sobrar vaga (limite_alunos). Isso trava
+  // o truque de levar o mesmo notebook pra outra sala/escola pra "estrear" computadores que não são daquela licença.
+  // Uma vaga só esvazia se o admin desativar a máquina (ex: computador foi trocado/vendido) — formatar não libera,
+  // porque o identificador é da placa-mãe (ver maquina-id.js), não muda ao formatar.
+  const sit = L.situacao(lic);
+  const limite = sit.limite > 0 ? sit.limite : 0;
   const alunos = (Array.isArray(b.alunos) ? b.alunos : []).filter(hashOk).slice(0, 300);
+  let vagas = limite - (await db.query(`SELECT COUNT(*)::int AS n FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'aluno' AND ativa = TRUE`, [lic.id])).rows[0].n;
+  let recusados = 0;
   for (const h of alunos) {
-    const ja = await db.query(`SELECT id FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'aluno' AND hash = $2 LIMIT 1`, [lic.id, h]);
-    if (ja.rows.length) await db.query(`UPDATE sala_maquinas SET ultimo_visto = NOW(), ativa = TRUE WHERE id = $1`, [ja.rows[0].id]);
-    else await db.query(`INSERT INTO sala_maquinas (licenca_id, tipo, hash) VALUES ($1,'aluno',$2)`, [lic.id, h]);
+    const ja = await db.query(`SELECT id, ativa FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'aluno' AND hash = $2 LIMIT 1`, [lic.id, h]);
+    if (ja.rows.length) { if (ja.rows[0].ativa) await db.query(`UPDATE sala_maquinas SET ultimo_visto = NOW() WHERE id = $1`, [ja.rows[0].id]); else recusados++; continue; }
+    if (vagas <= 0) { recusados++; continue; }
+    await db.query(`INSERT INTO sala_maquinas (licenca_id, tipo, hash) VALUES ($1,'aluno',$2)`, [lic.id, h]);
+    vagas--;
   }
   for (const p of (Array.isArray(b.professores) ? b.professores : []).slice(0, 40)) {
     const nome = texto(p && p.nome, 120); if (!nome) continue;
     await db.query(`INSERT INTO sala_professores (licenca_id, nome, email) VALUES ($1,$2,$3) ON CONFLICT (licenca_id, nome) DO UPDATE SET email = COALESCE(EXCLUDED.email, sala_professores.email), ultimo_visto = NOW()`, [lic.id, nome, texto(p.email, 254) || null]);
   }
-  const desde = new Date(Date.now() - 30 * L.DIA);
-  const usados = (await db.query(`SELECT COUNT(*)::int AS n FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'aluno' AND ultimo_visto >= $2`, [lic.id, desde])).rows[0].n;
-  const sit = L.situacao(lic);
-  if (usados > sit.limite && sit.limite > 0) await db.query(`UPDATE sala_licencas SET excedeu_em = NOW() WHERE id = $1`, [lic.id]);
-  res.json({ ok: true, ...(await L.recibo(lic, cliente, { alunos_usados: usados })) });
+  const usados = (await db.query(`SELECT COUNT(*)::int AS n FROM sala_maquinas WHERE licenca_id = $1 AND tipo = 'aluno' AND ativa = TRUE`, [lic.id])).rows[0].n;
+  const excedeu = recusados > 0;
+  if (excedeu) await db.query(`UPDATE sala_licencas SET excedeu_em = NOW() WHERE id = $1`, [lic.id]);
+  else if (lic.excedeu_em) await db.query(`UPDATE sala_licencas SET excedeu_em = NULL WHERE id = $1`, [lic.id]);
+  res.json({ ok: true, ...(await L.recibo(lic, cliente, { alunos_usados: usados, excedeu, recusados })) });
 });
 
 // Gerenciar professores DE DENTRO do programa: o computador ativado pede um código ao e-mail do responsável; com o código, recebe um acesso de 30 min
