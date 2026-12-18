@@ -1,16 +1,16 @@
 {
-  "versao": "1.0.2",
-  "sha256": "5e1d89fa9b6d7bf1fa5c551b92f092155b9b91578bad08121465a4f3ecffd577",
-  "tamanho": 2719665,
+  "versao": "1.0.3",
+  "sha256": "91678d672cc903060be920f5226d22c39fcf711c164bf2d6c534fbd563f97f3e",
+  "tamanho": 2729175,
   "dependencias": "2f2257cd36b30620",
-  "publicadoEm": "2026-12-18T11:34:46.748Z",
+  "publicadoEm": "2026-12-18T16:50:07.458Z",
   "novidades": [
     {
-      "versao": "1.0.2",
-      "titulo": "Linha de cima dos alunos numa linha só e botão Auto consertado",
+      "versao": "1.0.3",
+      "titulo": "Manutenção: proibir PIN, senha e conta nova no Windows",
       "itens": [
-        "As abas Sala ativa / Afastados, o número de alunos encontrados e os avisos de quem saiu agora ficam todos na mesma linha, sem quebrar. Se tiver muitos avisos, os últimos somem suavemente no fim da linha.",
-        "O botão \"⊞ Auto\" (embaixo) voltou a funcionar: as telas dos alunos se ajustam ao espaço da sala, em ordem e no maior tamanho em que todos cabem sem rolar. Ele se reajusta sozinho quando um aluno entra ou sai."
+        "Novo cartão \"🔐 Contas do Windows\" em Manutenção → No dia a dia: com um clique o aluno deixa de poder criar PIN, trocar ou colocar senha e adicionar conta no Windows. Dá para apagar os PINs que já existem e, quando precisar, \"🔓 Liberar\" desfaz tudo.",
+        "Corrigido: se você travava e destravava a tela logo em seguida, alguns alunos ficavam com a tela de bloqueio presa. Agora o destravar sempre esconde a tela."
       ]
     }
   ]
